@@ -18,7 +18,7 @@
     background:linear-gradient(160deg,var(--bg) 0%,var(--bg2) 60%,#13224f 100%);
     color:var(--text); min-height:100vh; font-size:15px; line-height:1.45;
   }
-  .wrap{max-width:1240px;margin:0 auto;padding:20px 18px 90px}
+  .wrap{max-width:1580px;margin:0 auto;padding:20px 18px 90px}
   header.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin:6px 0 16px}
   header.top h1{font-size:24px;margin:0;letter-spacing:.2px}
   header.top .sub{color:var(--muted);font-size:13.5px}
@@ -70,7 +70,7 @@
   #msg.ok{display:block;border-color:#2a6e4a;color:var(--ok)}
   #msg.err{display:block;border-color:#6e2a3a;color:var(--danger)}
   #msg.warn{display:block;border-color:#6e5a2a;color:var(--warn)}
-  .layout{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
+  .layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
   @media (max-width:900px){.layout{grid-template-columns:1fr}}
   .profile{border:1px solid var(--border-soft);border-radius:12px;padding:11px 12px;
     margin-bottom:10px;background:rgba(10,19,48,.55);cursor:pointer}
@@ -110,7 +110,7 @@
     background:rgba(9,15,38,.94);border-top:1px solid var(--border-soft);
     padding:10px 18px;display:none}
   .stickybar.show{display:block}
-  .stickybar .inner{max-width:1240px;margin:0 auto;display:flex;gap:10px;
+  .stickybar .inner{max-width:1580px;margin:0 auto;display:flex;gap:10px;
     align-items:center;flex-wrap:wrap}
   .stickybar .txt{flex:1;color:var(--warn);font-size:14px;min-width:200px}
   .empty{color:var(--muted);text-align:center;padding:26px 10px}
@@ -120,36 +120,43 @@
   .canvas-tools label.field{margin:0;flex:0 1 190px}
   .device-info{flex:1 1 260px;color:var(--muted);font-size:13px;padding-bottom:8px}
   .device-info b{color:var(--text)}
-  .canvas-wrap{overflow:auto;border:1px solid var(--border-soft);border-radius:14px;
-    background:radial-gradient(circle at 20% 0%,#1a2c5e 0,#0b1226 55%);padding:14px}
+  .canvas-wrap{overflow:auto;border:1px solid var(--border-soft);border-radius:18px;
+    background:var(--canvas-bg,radial-gradient(circle at 20% 0%,#1a2c5e 0,#0b1226 55%));padding:16px}
   .canvas{position:relative;margin:0 auto;touch-action:none;user-select:none;
     -webkit-user-select:none;border-radius:10px}
-  .canvas .cell{position:absolute;border:1px dashed rgba(169,184,221,.16);
-    border-radius:12px;pointer-events:none}
-  .tile{position:absolute;border-radius:18px;border:1px solid var(--border);
-    background:linear-gradient(150deg,rgba(43,66,128,.95),rgba(20,32,74,.95));
-    color:var(--text);padding:10px 12px;cursor:grab;overflow:hidden;
-    box-shadow:0 6px 18px rgba(0,0,0,.35);touch-action:none}
+  .canvas .cell{position:absolute;border:1px dashed rgba(169,184,221,.10);
+    border-radius:14px;pointer-events:none}
+  .tile{position:absolute;border-radius:var(--tile-radius,20px);border:1px solid var(--border);
+    background:var(--tile-bg,linear-gradient(150deg,rgba(43,66,128,.95),rgba(20,32,74,.95)));
+    color:var(--tile-text,var(--text));padding:14px 16px;cursor:grab;overflow:hidden;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);touch-action:none;
+    display:flex;flex-direction:column}
   .tile:active{cursor:grabbing}
-  .tile.selected{outline:3px solid var(--accent);outline-offset:-1px;z-index:5}
-  .tile.dragging{opacity:.92;z-index:9;box-shadow:0 14px 30px rgba(0,0,0,.5)}
-  .tile .glyph{font-size:22px;line-height:1.1}
-  .tile .tlabel{font-weight:700;font-size:15px;margin-top:5px;white-space:nowrap;
-    overflow:hidden;text-overflow:ellipsis}
-  .tile .tsub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;
-    text-overflow:ellipsis;margin-top:2px}
-  .tile .tspan{position:absolute;left:10px;bottom:7px;color:var(--accent);
-    font-size:11.5px;font-weight:700}
-  .tile.slim{display:flex;align-items:center;gap:10px;padding:6px 12px}
-  .tile.slim .glyph{font-size:18px}
-  .tile.slim .tlabel{margin:0}
+  .tile.selected{outline:3px solid var(--tile-accent,var(--accent));outline-offset:-1px;z-index:5}
+  .tile:hover .tspan{opacity:1}
+  .tile.dragging{opacity:.94;z-index:9;box-shadow:0 14px 30px rgba(0,0,0,.5)}
+  .tile .glyph{font-size:var(--glyph-size,26px);line-height:1.15;flex:none}
+  .tile .tlabel{font-weight:700;font-size:var(--tile-font,17px);line-height:1.2;margin-top:7px;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow:hidden;overflow-wrap:anywhere}
+  .tile .tsub{color:var(--tile-muted,var(--muted));font-size:calc(var(--tile-font,17px)*.78);
+    line-height:1.25;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;
+    -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .tile .tspan{position:absolute;right:10px;bottom:7px;color:var(--tile-accent,var(--accent));
+    font-size:11.5px;font-weight:700;opacity:0;transition:opacity .15s;
+    background:rgba(0,0,0,.35);padding:1px 7px;border-radius:999px;pointer-events:none}
+  .tile.selected .tspan{opacity:1}
+  .tile.slim{flex-direction:row;align-items:center;gap:12px;padding:6px 16px}
+  .tile.slim .glyph{font-size:calc(var(--glyph-size,26px)*.82)}
+  .tile.slim .tlabel{margin:0;-webkit-line-clamp:2}
   .tile.slim .tsub{display:none}
+  .tile.wide .tlabel{-webkit-line-clamp:2}
   .handle{position:absolute;z-index:6;touch-action:none}
-  .handle.right{right:0;top:18%;width:16px;height:64%;cursor:ew-resize}
-  .handle.bottom{bottom:0;left:18%;height:16px;width:64%;cursor:ns-resize}
-  .handle.corner{right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize}
-  .handle.corner:after{content:"⤡";position:absolute;right:3px;bottom:1px;
-    color:var(--accent);font-size:15px;font-weight:700}
+  .handle.right{right:0;top:18%;width:18px;height:64%;cursor:ew-resize}
+  .handle.bottom{bottom:0;left:18%;height:18px;width:64%;cursor:ns-resize}
+  .handle.corner{right:0;bottom:0;width:30px;height:30px;cursor:nwse-resize}
+  .handle.corner:after{content:"⤡";position:absolute;right:4px;bottom:2px;
+    color:var(--tile-accent,var(--accent));font-size:16px;font-weight:700}
   .selected-panel{border:1px solid var(--border-soft);border-radius:12px;
     padding:12px;margin-top:12px;background:rgba(10,19,48,.55)}
   .hidden-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -1315,10 +1322,51 @@ function defaultGlyph(b){
   return byType[b.type] || "▦";
 }
 function tileSub(b){
-  if (b.type === "group") return "Group: " + (b.group || "—");
-  if (b.type === "web") return b.url || "Web tile";
-  if (b.entity) return b.entity;
-  return b.type || "entity";
+  // Friendly subtitle like the device shows — never the raw entity id
+  // (that lives in the edit panel below the canvas).
+  var byType = {thermostat:"Thermostat", ring:"Doorbell camera",
+    fridge:"Fridge", garage:"Garage door", vacuum:"Vacuum",
+    web:"Music", intercom:"Tap to call", all:"All lights"};
+  if (b.type === "group") return b.group ? "Group" : "Group";
+  if (byType[b.type]) return byType[b.type];
+  var ent = String(b.entity || "");
+  if (ent.indexOf("light.") === 0) return "Light";
+  if (ent.indexOf("switch.") === 0) return "Switch";
+  if (ent.indexOf("climate.") === 0) return "Thermostat";
+  if (ent.indexOf("cover.") === 0) return "Cover";
+  if (ent.indexOf("fan.") === 0) return "Fan";
+  if (ent.indexOf("lock.") === 0) return "Lock";
+  if (ent.indexOf("media_player.") === 0) return "Media";
+  return "Tap to control";
+}
+function applyCanvasTheme(){
+  var wrap = $("canvasWrap");
+  if (!wrap) return;
+  var theme = ($("f_theme") && $("f_theme").value) || "Dark Navy";
+  var accentHex = ($("f_accentHex") && $("f_accentHex").value) || "#FFB84D";
+  if (!/^#[0-9a-fA-F]{6}$/.test(accentHex)) accentHex = "#FFB84D";
+  var radius = clampInt($("f_radius") && $("f_radius").value, 0, 36, 24);
+  var themes = {
+    "Dark Navy":{bg:"radial-gradient(circle at 20% 0%,#1a2c5e 0,#0b1226 55%)",
+      tile:"linear-gradient(150deg,rgba(43,66,128,.95),rgba(20,32,74,.95))",
+      text:"#f4f7ff", muted:"#a9b8dd"},
+    "Charcoal":{bg:"radial-gradient(circle at 20% 0%,#33383f 0,#14161a 55%)",
+      tile:"linear-gradient(150deg,rgba(74,80,90,.95),rgba(34,38,44,.95))",
+      text:"#f2f4f7", muted:"#b6bcc6"},
+    "Light":{bg:"radial-gradient(circle at 20% 0%,#ffffff 0,#dbe4f5 60%)",
+      tile:"linear-gradient(150deg,rgba(255,255,255,.97),rgba(226,234,248,.97))",
+      text:"#16233f", muted:"#5a6b8c"},
+    "Warm Amber":{bg:"radial-gradient(circle at 20% 0%,#4a2f14 0,#1d1206 55%)",
+      tile:"linear-gradient(150deg,rgba(122,78,34,.95),rgba(66,42,18,.95))",
+      text:"#fff6e8", muted:"#e3c9a3"}
+  };
+  var t = themes[theme] || themes["Dark Navy"];
+  wrap.style.setProperty("--canvas-bg", t.bg);
+  wrap.style.setProperty("--tile-bg", t.tile);
+  wrap.style.setProperty("--tile-text", t.text);
+  wrap.style.setProperty("--tile-muted", t.muted);
+  wrap.style.setProperty("--tile-accent", accentHex);
+  wrap.style.setProperty("--tile-radius", radius + "px");
 }
 function deviceOfProfile(){
   var p = profiles()[selectedId];
@@ -1352,19 +1400,23 @@ function renderDeviceInfo(){
 }
 function canvasMetrics(){
   var wrap = $("canvasWrap");
-  var avail = Math.max(300, (wrap ? wrap.clientWidth : 800) - 28);
+  var avail = Math.max(300, (wrap ? wrap.clientWidth : 900) - 32);
   var d = deviceOfProfile();
   var cols = layoutColsVal;
+  // Use all the width the browser gives us ("if there's place on the
+  // screen it should look nicer, the same as on the device"): scale
+  // the device grid UP to fill the editor, not just down to fit.
+  // Phone 2-column layout is capped so tiles stay phone-proportioned
+  // instead of becoming giant squares on a wide monitor.
   var width = avail;
-  // Preserve the device's aspect when editing its own column count:
-  // scale its dp width to fit, cap height sensibly, scroll if tall.
+  if (cols <= 2) width = Math.min(avail, 760);
+  else if (cols === 3) width = Math.min(avail, 980);
   var cellW = width / cols;
-  var halfH = cellW / 2; // square 1x1 like the app (row unit = cell width)
+  var halfH = cellW / 2; // square 1x1 like the app
   if (d && d.screenWidthDp && Number(d.columns) === cols){
-    var scale = Math.min(1, avail / Math.max(1, Number(d.screenWidthDp) - 28));
-    width = Math.max(300, (Number(d.screenWidthDp) - 28) * scale);
-    cellW = width / cols;
-    var pitchDp = (Number(d.screenWidthDp) - 28) / cols;
+    var devW = Math.max(1, Number(d.screenWidthDp) - 28);
+    var scale = width / devW; // >1 on a big monitor: intended
+    var pitchDp = devW / cols;
     var cardHDp = Math.max(132, Math.min(172, pitchDp - 10));
     halfH = ((cardHDp + 10) / 2) * scale;
   }
@@ -1376,14 +1428,20 @@ function renderCanvas(previewMap){
   ensureLayout(layoutColsVal);
   var m = canvasMetrics();
   var posMap = previewMap || currentPosMap(layoutColsVal);
-  var maxBottom = 4;
+  var maxBottom = 0;
   Object.keys(posMap).forEach(function(k){
     var b = draftButtons[Number(k)];
     maxBottom = Math.max(maxBottom, posMap[k][1] + spanHHalfOf(b, layoutColsVal));
   });
-  var rows = maxBottom + 2; // drop space below, like app edit mode
+  var rows = maxBottom + 2; // one spare full row for dropping, no empty field
+  applyCanvasTheme();
   canvas.style.width = m.width + "px";
   canvas.style.height = (rows * m.halfH) + "px";
+  // Type scales with tile size like the device, within readable bounds.
+  var tileFont = Math.max(13, Math.min(20, m.cellW * 0.105));
+  canvas.style.setProperty("--tile-font", tileFont + "px");
+  canvas.style.setProperty("--glyph-size",
+    Math.max(19, Math.min(32, m.cellW * 0.16)) + "px");
   var html = "";
   for (var r = 0; r < rows; r++)
     for (var c = 0; c < m.cols; c++)
@@ -1401,7 +1459,7 @@ function renderCanvas(previewMap){
       color = ' style="border-color:#' +
         ("000000" + (u & 0xFFFFFF).toString(16)).slice(-6) + '"';
     }
-    html += '<div class="tile' + (h === 1 ? " slim" : "") +
+    html += '<div class="tile' + (h === 1 ? " slim" : "") + (w > 1 ? " wide" : "") +
       (i === selectedButton ? " selected" : "") + '" data-i="' + i +
       '" style="left:' + (x+5) + 'px;top:' + (y+5) + 'px;width:' + tw +
       'px;height:' + th + 'px"' + color + '>' +

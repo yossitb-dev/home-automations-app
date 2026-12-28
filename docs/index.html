@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Automations — Device Profiles Editor</title>
+<style>
+  :root{
+    --bg:#0b1226; --bg2:#0e1834; --card:#14204a; --card2:#101a3d;
+    --border:#2c4a8a; --border-soft:#22376b; --text:#f4f7ff; --muted:#a9b8dd;
+    --accent:#ffb84d; --accent-text:#1a1206; --danger:#ff7a7a; --danger-bg:#3d1620;
+    --ok:#7be3a8; --warn:#ffd27a; --input:#0a1330; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(160deg,var(--bg) 0%,var(--bg2) 60%,#13224f 100%);
+    color:var(--text); min-height:100vh; font-size:15px; line-height:1.45;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:20px 18px 90px}
+  header.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin:6px 0 16px}
+  header.top h1{font-size:24px;margin:0;letter-spacing:.2px}
+  header.top .sub{color:var(--muted);font-size:13.5px}
+  .card{background:rgba(20,32,74,.72);border:1px solid var(--border-soft);
+    border-radius:var(--radius);padding:16px 18px;margin-bottom:16px}
+  .card h2{font-size:16px;margin:0 0 10px}
+  .card h3{font-size:14px;margin:20px 0 8px;color:var(--accent);
+    text-transform:uppercase;letter-spacing:.8px;font-weight:700}
+  .card h3:first-of-type{margin-top:6px}
+  .hint{color:var(--muted);font-size:13px}
+  .hint b{color:var(--text)}
+  label.field{display:block;margin:0 0 12px}
+  label.field>span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+  input[type=text],input[type=password],input[type=number],select,textarea{
+    width:100%;background:var(--input);color:var(--text);
+    border:1px solid var(--border-soft);border-radius:10px;
+    padding:9px 11px;font:inherit;font-size:14.5px;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+  textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;min-height:110px;resize:vertical;white-space:pre}
+  textarea.small{min-height:80px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>*{flex:1 1 200px}
+  .row .narrow{flex:0 1 170px}
+  button{
+    font:inherit;font-size:14px;cursor:pointer;border-radius:10px;
+    border:1px solid var(--border);background:var(--card2);color:var(--text);
+    padding:8px 14px}
+  button:hover{border-color:var(--accent)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);color:var(--accent-text);
+    border-color:var(--accent);font-weight:700}
+  button.danger{color:var(--danger);border-color:#6e2a3a;background:var(--danger-bg)}
+  button.small{padding:4px 10px;font-size:13px;border-radius:8px}
+  button.ghost{background:transparent}
+  .check{display:flex;align-items:flex-start;gap:9px;padding:7px 10px;
+    border:1px solid var(--border-soft);border-radius:10px;background:rgba(10,19,48,.55);
+    cursor:pointer}
+  .check input{margin-top:3px;width:17px;height:17px;accent-color:var(--accent);flex:none}
+  .check .t{font-size:14px}
+  .check .d{display:block;color:var(--muted);font-size:12.5px}
+  .checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:9px}
+  .status{display:flex;align-items:center;gap:9px;font-size:14px;flex-wrap:wrap}
+  .dot{width:11px;height:11px;border-radius:50%;background:#5a6b96;flex:none}
+  .dot.ok{background:var(--ok)} .dot.err{background:var(--danger)}
+  .dot.busy{background:var(--warn)}
+  #msg{margin-top:10px;font-size:14px;display:none;padding:10px 12px;border-radius:10px;
+    border:1px solid var(--border-soft);background:rgba(10,19,48,.6);white-space:pre-wrap}
+  #msg.ok{display:block;border-color:#2a6e4a;color:var(--ok)}
+  #msg.err{display:block;border-color:#6e2a3a;color:var(--danger)}
+  #msg.warn{display:block;border-color:#6e5a2a;color:var(--warn)}
+  .layout{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
+  @media (max-width:900px){.layout{grid-template-columns:1fr}}
+  .profile{border:1px solid var(--border-soft);border-radius:12px;padding:11px 12px;
+    margin-bottom:10px;background:rgba(10,19,48,.55);cursor:pointer}
+  .profile:hover{border-color:var(--border)}
+  .profile.selected{border-color:var(--accent);background:rgba(255,184,77,.08)}
+  .profile .name{font-weight:700;font-size:15.5px;word-break:break-word}
+  .profile .meta{color:var(--muted);font-size:12.5px;margin-top:2px;word-break:break-word}
+  .badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;
+    border:1px solid var(--border);color:var(--muted);vertical-align:2px;margin-left:6px}
+  .badge.claimed{color:var(--ok);border-color:#2a6e4a}
+  .badge.dirty{color:var(--accent-text);background:var(--accent);border-color:var(--accent);
+    font-weight:700}
+  .profile .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .toolbar .spacer{flex:1}
+  .btnrow{border:1px solid var(--border-soft);border-radius:12px;padding:10px;
+    margin-bottom:9px;background:rgba(10,19,48,.55)}
+  .btnrow .grid{display:grid;grid-template-columns:2fr 1.2fr 2fr 1fr;gap:8px}
+  @media (max-width:760px){.btnrow .grid{grid-template-columns:1fr 1fr}}
+  .btnrow label>span{font-size:11.5px;color:var(--muted);display:block;margin-bottom:3px}
+  .btnrow .foot{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:9px}
+  .btnrow .foot label{display:flex;gap:6px;align-items:center;font-size:13.5px;cursor:pointer}
+  .btnrow .foot input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+  .btnrow .extra{color:var(--muted);font-size:12px}
+  .idx{color:var(--muted);font-size:12px;font-weight:700}
+  .rangewrap{display:flex;align-items:center;gap:12px}
+  .rangewrap input[type=range]{flex:1;accent-color:var(--accent)}
+  .rangewrap input[type=number]{width:84px;flex:none}
+  .colorwrap{display:flex;align-items:center;gap:12px}
+  .colorwrap input[type=color]{width:56px;height:40px;border:1px solid var(--border-soft);
+    border-radius:10px;background:var(--input);padding:3px;cursor:pointer;flex:none}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+  details{border:1px solid var(--border-soft);border-radius:12px;padding:10px 12px;
+    background:rgba(10,19,48,.4)}
+  summary{cursor:pointer;font-weight:600}
+  .stickybar{position:fixed;left:0;right:0;bottom:0;z-index:20;
+    background:rgba(9,15,38,.94);border-top:1px solid var(--border-soft);
+    padding:10px 18px;display:none}
+  .stickybar.show{display:block}
+  .stickybar .inner{max-width:1240px;margin:0 auto;display:flex;gap:10px;
+    align-items:center;flex-wrap:wrap}
+  .stickybar .txt{flex:1;color:var(--warn);font-size:14px;min-width:200px}
+  .empty{color:var(--muted);text-align:center;padding:26px 10px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Home Automations — Device Profiles</h1>
+    <span class="sub">Central editor · profiles live in Home Assistant · Save/Push sends them to your devices</span>
+  </header>
+
+  <!-- ============ Connect ============ -->
+  <section class="card" id="connectCard">
+    <h2>Connect to Home Assistant</h2>
+    <p class="hint" style="margin-top:0">
+      Profiles are stored in Home Assistant's per-user storage, so the token must belong to
+      <b>the same Home Assistant user as the token in the app</b> — a token from a different
+      user will see a different (empty) set of profiles.
+      Create one in Home Assistant under <b>Profile → Security → Long-lived access tokens</b>.
+      The token is never written into a profile.
+    </p>
+    <div class="row">
+      <label class="field" style="flex:2 1 300px"><span>Home Assistant URL</span>
+        <input type="text" id="haUrl" value="https://homeassistant118.ddns.net"
+               autocomplete="url" spellcheck="false">
+      </label>
+      <label class="field" style="flex:2 1 300px"><span>Long-lived access token</span>
+        <input type="password" id="haToken" autocomplete="off" spellcheck="false"
+               placeholder="Paste token">
+      </label>
+    </div>
+    <div class="row" style="align-items:center">
+      <label class="check" style="flex:0 1 380px">
+        <input type="checkbox" id="remember">
+        <span><span class="t">Remember on this computer</span>
+        <span class="d">Off: kept only for this browser tab session. On: stored in this
+        browser's local storage until you forget it.</span></span>
+      </label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="primary" id="connectBtn">Connect</button>
+        <button id="disconnectBtn" class="hidden">Disconnect</button>
+        <button id="forgetBtn" class="ghost small">Forget saved token</button>
+      </div>
+    </div>
+    <div class="status" style="margin-top:12px">
+      <span class="dot" id="statusDot"></span><span id="statusText">Not connected</span>
+    </div>
+    <div id="msg" role="status"></div>
+  </section>
+
+  <div class="layout" id="mainLayout" style="display:none">
+    <!-- ============ Profile list ============ -->
+    <section class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">Profiles</h2>
+        <span class="badge dirty hidden" id="dirtyBadge">Unsaved changes</span>
+        <span class="spacer"></span>
+        <button class="small" id="reloadBtn" title="Re-read profiles from Home Assistant">↻ Reload</button>
+      </div>
+      <div class="row" style="margin-bottom:14px">
+        <input type="text" id="newName" placeholder="New profile name (e.g. Kitchen)"
+               style="flex:2 1 160px">
+        <button id="createBtn" style="flex:0 1 auto">+ Create</button>
+      </div>
+      <div id="profileList"></div>
+      <p class="hint">A device claims a profile when it adopts it. Editing here does not
+        change a device until you <b>Save / Push</b>. Releasing a claim frees the profile
+        for another device to adopt.</p>
+    </section>
+
+    <!-- ============ Edit form ============ -->
+    <section class="card" id="editCard">
+      <div id="noSelection" class="empty">Select a profile on the left, or create a new one.</div>
+      <form id="editForm" class="hidden" autocomplete="off">
+        <div class="toolbar">
+          <h2 style="margin:0" id="editTitle">Edit profile</h2>
+          <span class="spacer"></span>
+          <button type="button" class="primary" id="saveBtnTop">Save / Push to devices</button>
+        </div>
+
+        <h3>Profile</h3>
+        <div class="row">
+          <label class="field"><span>Profile name (rename here; ID stays the same)</span>
+            <input type="text" id="f_name">
+          </label>
+          <label class="field narrow"><span>Profile ID</span>
+            <input type="text" id="f_id" readonly class="mono">
+          </label>
+        </div>
+        <p class="hint" id="claimInfo" style="margin-top:-4px"></p>
+        <label class="field"><span>Device name shown on intercom calls (blank = device model)</span>
+          <input type="text" id="f_deviceName" placeholder="e.g. Kitchen">
+        </label>
+
+        <h3>Intercom</h3>
+        <div class="checks" id="intercomChecks"></div>
+        <label class="field" style="margin-top:12px"><span>Ring volume</span>
+          <span class="rangewrap">
+            <input type="range" id="f_ringVolRange" min="0" max="100" step="1">
+            <input type="number" id="f_ringVol" min="0" max="100" step="1">
+          </span>
+        </label>
+
+        <h3>Doorbell popup</h3>
+        <div class="checks" id="doorChecks"></div>
+        <div class="row" style="margin-top:12px">
+          <label class="field narrow"><span>Popup timeout</span>
+            <select id="f_doorTimeout">
+              <option value="15">15 seconds</option>
+              <option value="30">30 seconds</option>
+              <option value="60">1 minute</option>
+              <option value="120">2 minutes</option>
+              <option value="300">5 minutes</option>
+              <option value="0">Never (stay until dismissed)</option>
+            </select>
+          </label>
+        </div>
+
+        <h3>Lockdown &amp; screen</h3>
+        <div class="checks" id="lockChecks"></div>
+
+        <h3>Appearance</h3>
+        <div class="row">
+          <label class="field narrow"><span>Theme</span>
+            <select id="f_theme">
+              <option>Dark Navy</option><option>Charcoal</option>
+              <option>Light</option><option>Warm Amber</option>
+            </select>
+          </label>
+          <label class="field narrow"><span>Background</span>
+            <select id="f_bgStyle"><option>Gradient</option><option>Solid</option></select>
+          </label>
+          <label class="field narrow"><span>Grid columns</span>
+            <select id="f_columns">
+              <option value="0">Auto</option><option value="1">2</option>
+              <option value="2">3</option><option value="3">4</option>
+              <option value="4">5</option><option value="5">6</option>
+              <option value="6">7</option><option value="7">8</option>
+            </select>
+          </label>
+          <label class="field narrow"><span>Clock size</span>
+            <select id="f_clockSize">
+              <option value="0">Small</option><option value="1">Medium</option>
+              <option value="2">Large</option>
+            </select>
+          </label>
+        </div>
+        <div class="checks" id="clockChecks" style="margin-bottom:12px"></div>
+        <div class="row">
+          <label class="field"><span>Accent color</span>
+            <span class="colorwrap">
+              <input type="color" id="f_accentColor">
+              <input type="text" id="f_accentHex" class="mono" spellcheck="false"
+                     placeholder="#FFB84D" style="max-width:130px">
+              <span class="hint mono" id="accentArgb"></span>
+            </span>
+          </label>
+          <label class="field"><span>Card corner radius (dp)</span>
+            <span class="rangewrap">
+              <input type="range" id="f_radiusRange" min="0" max="36" step="1">
+              <input type="number" id="f_radius" min="0" max="36" step="1">
+            </span>
+          </label>
+        </div>
+
+        <h3>Dashboard buttons</h3>
+        <p class="hint" style="margin-top:0">Order here is the order on the dashboard.
+          Size, position, icon, URL and color set on the device are kept as-is;
+          edit those in Advanced JSON below if you must.</p>
+        <div id="buttonList"></div>
+        <button type="button" id="addButtonBtn">+ Add button</button>
+        <datalist id="buttonTypes">
+          <option value="entity"></option><option value="thermostat"></option>
+          <option value="ring"></option><option value="fridge"></option>
+          <option value="garage"></option><option value="vacuum"></option>
+          <option value="web"></option><option value="group"></option>
+          <option value="all"></option><option value="intercom"></option>
+        </datalist>
+
+        <h3>Groups (JSON)</h3>
+        <label class="field"><span>Array of group objects, exactly as the app stores them</span>
+          <textarea id="f_groups" class="small" spellcheck="false"></textarea>
+        </label>
+        <p class="hint" id="groupsError" style="color:var(--danger)"></p>
+
+        <h3>Advanced</h3>
+        <details id="rawDetails">
+          <summary>Raw settings JSON</summary>
+          <p class="hint">The full settings object for this profile. Edit and press
+            <b>Apply JSON</b> to load it into the form above, then Save / Push.
+            PINs, tokens and passwords are stripped on save and must never be put here.</p>
+          <textarea id="f_raw" spellcheck="false" style="min-height:220px"></textarea>
+          <p class="hint" id="rawError" style="color:var(--danger)"></p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="applyRawBtn">Apply JSON to form</button>
+            <button type="button" id="refreshRawBtn" class="ghost">Refresh JSON from form</button>
+          </div>
+        </details>
+
+        <div class="toolbar" style="margin-top:20px">
+          <button type="button" class="primary" id="saveBtn">Save / Push to devices</button>
+          <button type="button" id="reloadBtn2">↻ Reload from Home Assistant</button>
+          <span class="hint">Save re-checks Home Assistant first and warns if this
+            profile changed there since you loaded it.</span>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+
+<div class="stickybar" id="stickyBar">
+  <div class="inner">
+    <span class="txt">● Unsaved changes — devices still have the old settings.</span>
+    <button id="discardBtn">Discard &amp; reload</button>
+    <button class="primary" id="saveBtnSticky">Save / Push to devices</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Home Automations central device profiles editor.
+   Storage: HA per-user frontend storage, key "homeautomations_profiles",
+   via websocket frontend/get_user_data + frontend/set_user_data.
+   After saving, fire_event "homeautomations_profiles" so devices pull. */
+var STORAGE_KEY = "homeautomations_profiles";
+var LS_URL = "ha_profiles_editor_url", LS_TOKEN = "ha_profiles_editor_token";
+
+var BOOLS = [
+  // [key, label, help, default, containerId]
+  ["intercomEnabled","Intercom on","This device can make and receive intercom calls.",true,"intercomChecks"],
+  ["intercomAutoAnswer","Auto-answer calls","Answer incoming intercom calls automatically.",false,"intercomChecks"],
+  ["intercomRing","Ring on incoming call","Play a ringtone for incoming calls.",true,"intercomChecks"],
+  ["intercomVibrate","Vibrate on incoming call","",true,"intercomChecks"],
+  ["intercomMulti","Allow multi-party calls","Others may join a call already in progress.",true,"intercomChecks"],
+  ["intercomSpeakerDefault","Speaker by default","On for wall tablets; off = earpiece (phones).",true,"intercomChecks"],
+  ["intercomReliableBackground","Reliable background ringing","Keeps a visible minimized notification so Android cannot kill ringing.",false,"intercomChecks"],
+  ["intercomOutside","Outside calling","Reachable via Home Assistant when off the home network. Tablets need this on too.",true,"intercomChecks"],
+  ["dingPopup","Pop up camera when doorbell rings","",true,"doorChecks"],
+  ["motionPopup","Also pop up on motion","",false,"doorChecks"],
+  ["kioskMode","Kiosk mode","Lock the device to the dashboard.",false,"lockChecks"],
+  ["keepScreen","Keep screen on","",false,"lockChecks"],
+  ["restrictWebTile","Restrict web tile settings","Music/web tile settings need unlocking first.",false,"lockChecks"],
+  ["showClock","Show clock","Off hides the clock on the dashboard.",true,"clockChecks"]
+];
+function defaultSettings(){
+  var s = { deviceName:"", intercomRingVolume:80, doorPopupTimeoutSec:60,
+    theme:"Dark Navy", accent:(0xFFFFB84D|0), radius:24, columns:0,
+    clockSize:1, bgStyle:"Gradient", buttons:[], groups:[] };
+  BOOLS.forEach(function(b){ s[b[0]] = b[3]; });
+  return s;
+}
+
+/* ---------- state ---------- */
+var ws = null, nextId = 1, pending = {}, connected = false, connecting = false;
+var root = null;        // working copy (local edits)
+var loadedRoot = null;  // as last read from / written to HA
+var selectedId = null;
+var draftButtons = [];  // buttons of the profile in the form (unknown fields preserved)
+var dirty = false, formTouched = false, rawTouched = false, busy = false;
+
+/* ---------- small helpers ---------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function clone(o){ return o == null ? o : JSON.parse(JSON.stringify(o)); }
+function canonical(o){
+  if (o === null || typeof o !== "object") return JSON.stringify(o);
+  if (Array.isArray(o)) return "[" + o.map(canonical).join(",") + "]";
+  return "{" + Object.keys(o).sort().map(function(k){
+    return JSON.stringify(k) + ":" + canonical(o[k]);
+  }).join(",") + "}";
+}
+function deepEq(a,b){ return canonical(a) === canonical(b); }
+function uuid(){
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  var b = new Uint8Array(16);
+  (window.crypto || {}).getRandomValues ? crypto.getRandomValues(b)
+    : b.forEach(function(_,i){ b[i] = Math.random()*256|0; });
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  var h = Array.from(b, function(x){ return x.toString(16).padStart(2,"0"); }).join("");
+  return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
+}
+function toMs(t){
+  t = Number(t);
+  if (!isFinite(t) || t <= 0) return 0;
+  return t < 1e12 ? t*1000 : t;   // tolerate seconds or milliseconds
+}
+function relTime(t){
+  var ms = toMs(t); if (!ms) return "never";
+  var s = Math.round((Date.now()-ms)/1000);
+  if (s < -60) return "in the future";
+  if (s < 45) return "just now";
+  var m = Math.round(s/60);   if (m < 60) return m + " min ago";
+  var h = Math.round(m/60);   if (h < 24) return h + (h===1?" hr ago":" hrs ago");
+  var d = Math.round(h/24);   if (d < 30) return d + (d===1?" day ago":" days ago");
+  return new Date(ms).toLocaleDateString();
+}
+function absTime(t){
+  var ms = toMs(t); return ms ? new Date(ms).toLocaleString() : "never";
+}
+function shortId(id){ return String(id||"").slice(0,8); }
+function setStatus(text, cls){
+  $("statusText").textContent = text;
+  $("statusDot").className = "dot" + (cls ? " "+cls : "");
+}
+function showMsg(text, cls){
+  var m = $("msg"); m.textContent = text || "";
+  m.className = text ? (cls || "ok") : "";
+  if (text) m.scrollIntoView({block:"nearest", behavior:"smooth"});
+}
+var SECRET_KEYS = {pin:1,adminpin:1,pincode:1,token:1,accesstoken:1,secret:1,
+  password:1,passwd:1,credential:1,credentials:1,intercomturnpass:1,turnpass:1,
+  hatoken:1,longlivedtoken:1};
+function isSecretKey(k){
+  var l = String(k).toLowerCase().replace(/[^a-z]/g,"");
+  return !!SECRET_KEYS[l] || /token$|password$|secret$/.test(l);
+}
+/* Strip PIN/token/password-like keys anywhere in a settings object.
+   ("pinned" on buttons is not a secret and is kept.) Returns count removed. */
+function stripSecrets(obj){
+  var n = 0;
+  if (Array.isArray(obj)) obj.forEach(function(v){ n += stripSecrets(v); });
+  else if (obj && typeof obj === "object"){
+    Object.keys(obj).forEach(function(k){
+      if (isSecretKey(k)){ delete obj[k]; n++; }
+      else n += stripSecrets(obj[k]);
+    });
+  }
+  return n;
+}
+
+/* ---------- websocket ---------- */
+function wsUrlFrom(input){
+  var u = String(input||"").trim();
+  if (!u) throw new Error("Enter the Home Assistant URL.");
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = "https://" + u;
+  u = u.replace(/\/+$/,"").replace(/\/api\/websocket$/i,"").replace(/\/api$/i,"");
+  if (/^https:\/\//i.test(u)) u = "wss://" + u.slice(8);
+  else if (/^http:\/\//i.test(u)) u = "ws://" + u.slice(7);
+  else if (!/^wss?:\/\//i.test(u)) throw new Error("URL must start with https:// (or http:// on your LAN).");
+  return u + "/api/websocket";
+}
+function rejectAllPending(msg){
+  Object.keys(pending).forEach(function(id){
+    clearTimeout(pending[id].timer); pending[id].reject(new Error(msg));
+  });
+  pending = {};
+}
+function connect(){
+  if (connecting) return Promise.reject(new Error("Already connecting…"));
+  var url, token = $("haToken").value.trim();
+  try { url = wsUrlFrom($("haUrl").value); }
+  catch(e){ showMsg(e.message,"err"); return Promise.reject(e); }
+  if (!token){ showMsg("Paste a long-lived access token first.","err");
+    return Promise.reject(new Error("No token")); }
+  disconnect(true);
+  connecting = true; setStatus("Connecting to " + url + " …","busy"); showMsg("");
+  $("connectBtn").disabled = true;
+  return new Promise(function(resolve, reject){
+    var sock, settled = false;
+    var authTimer = setTimeout(function(){
+      fail(new Error("Timed out connecting. Check the URL and that Home Assistant is reachable from this computer."));
+    }, 20000);
+    function fail(err){
+      if (settled) return; settled = true; connecting = false;
+      clearTimeout(authTimer); $("connectBtn").disabled = false;
+      setStatus("Not connected","err"); showMsg(err.message,"err");
+      try { sock && sock.close(); } catch(e){}
+      reject(err);
+    }
+    try { sock = new WebSocket(url); }
+    catch(e){ fail(new Error("Could not open websocket: " + e.message)); return; }
+    ws = sock;
+    sock.onmessage = function(ev){
+      var m; try { m = JSON.parse(ev.data); } catch(e){ return; }
+      if (m.type === "auth_required"){
+        sock.send(JSON.stringify({type:"auth", access_token:token}));
+      } else if (m.type === "auth_ok"){
+        if (settled) return; settled = true; connecting = false; connected = true;
+        clearTimeout(authTimer); $("connectBtn").disabled = false;
+        $("disconnectBtn").classList.remove("hidden");
+        setStatus("Connected" + (m.ha_version ? " · Home Assistant " + m.ha_version : ""),"ok");
+        saveCreds(); resolve();
+      } else if (m.type === "auth_invalid"){
+        fail(new Error("Home Assistant rejected the token. Create a fresh long-lived token " +
+          "(Profile → Security) for the same user as the app, and paste the whole thing."));
+      } else if (m.type === "result" && pending[m.id]){
+        var p = pending[m.id]; delete pending[m.id]; clearTimeout(p.timer);
+        if (m.success) p.resolve(m.result);
+        else p.reject(new Error((m.error && (m.error.message || m.error.code)) ||
+          "Home Assistant returned an error."));
+      }
+      /* other message types (events etc.) are ignored */
+    };
+    sock.onerror = function(){
+      if (!settled) fail(new Error("Connection failed. Check the URL — from outside home " +
+        "use the https tunnel address; a plain http LAN address only works on the home network."));
+    };
+    sock.onclose = function(){
+      var was = connected;
+      if (ws === sock){ ws = null; connected = false; }
+      rejectAllPending("Connection to Home Assistant closed.");
+      $("disconnectBtn").classList.add("hidden");
+      if (!settled) fail(new Error("Connection closed before sign-in finished."));
+      else if (was) setStatus("Disconnected — press Connect to reconnect","err");
+    };
+  });
+}
+function disconnect(silent){
+  if (ws){ var s = ws; ws = null; connected = false;
+    rejectAllPending("Disconnected."); try { s.close(); } catch(e){} }
+  $("disconnectBtn").classList.add("hidden");
+  if (!silent) setStatus("Not connected");
+}
+function sendCmd(type, fields){
+  return new Promise(function(resolve, reject){
+    if (!ws || !connected)
+      return reject(new Error("Not connected. Press Connect first."));
+    var id = nextId++;
+    var timer = setTimeout(function(){
+      delete pending[id];
+      reject(new Error("Home Assistant did not answer (" + type + ") in time."));
+    }, 30000);
+    pending[id] = {resolve:resolve, reject:reject, timer:timer};
+    var msg = {id:id, type:type};
+    Object.keys(fields||{}).forEach(function(k){ msg[k] = fields[k]; });
+    try { ws.send(JSON.stringify(msg)); }
+    catch(e){ clearTimeout(timer); delete pending[id]; reject(e); }
+  });
+}
+
+/* ---------- credential storage ---------- */
+function saveCreds(){
+  var url = $("haUrl").value.trim(), token = $("haToken").value.trim();
+  try {
+    if ($("remember").checked){
+      localStorage.setItem(LS_URL, url); localStorage.setItem(LS_TOKEN, token);
+      sessionStorage.removeItem(LS_URL); sessionStorage.removeItem(LS_TOKEN);
+    } else {
+      sessionStorage.setItem(LS_URL, url); sessionStorage.setItem(LS_TOKEN, token);
+      localStorage.removeItem(LS_URL); localStorage.removeItem(LS_TOKEN);
+    }
+  } catch(e){ /* storage unavailable (private mode): token stays in the field only */ }
+}
+function loadCreds(){
+  try {
+    var url = localStorage.getItem(LS_URL), token = localStorage.getItem(LS_TOKEN);
+    if (token){ $("remember").checked = true; }
+    else { url = sessionStorage.getItem(LS_URL); token = sessionStorage.getItem(LS_TOKEN); }
+    if (url) $("haUrl").value = url;
+    if (token) $("haToken").value = token;
+  } catch(e){}
+}
+
+/* ---------- root handling ---------- */
+function normalizeRoot(raw){
+  var v = raw;
+  if (v && typeof v === "object" && "value" in v) v = v.value;  // {value: root|null}
+  if (typeof v === "string"){ try { v = JSON.parse(v); } catch(e){ v = null; } }
+  if (v == null) return {version:1, profiles:{}};
+  if (typeof v !== "object" || Array.isArray(v))
+    throw new Error("Stored profiles data has an unexpected shape; refusing to overwrite it.");
+  if (v.profiles == null) v.profiles = {};
+  if (typeof v.profiles !== "object" || Array.isArray(v.profiles))
+    throw new Error("Stored profiles data has an unexpected shape; refusing to overwrite it.");
+  if (!v.version) v.version = 1;
+  Object.keys(v.profiles).forEach(function(id){
+    var p = v.profiles[id];
+    if (!p || typeof p !== "object") p = v.profiles[id] = {};
+    if (!p.id) p.id = id;
+    if (!p.name) p.name = "Untitled";
+    if (!p.settings || typeof p.settings !== "object") p.settings = defaultSettings();
+    if (!Array.isArray(p.settings.buttons)) p.settings.buttons = [];
+    if (!Array.isArray(p.settings.groups)) p.settings.groups = [];
+  });
+  return v;
+}
+function fetchRoot(){
+  return sendCmd("frontend/get_user_data", {key:STORAGE_KEY})
+    .then(function(result){ return normalizeRoot(result); });
+}
+function profiles(){ return root ? root.profiles : {}; }
+function profileList(){
+  return Object.keys(profiles()).map(function(id){ return profiles()[id]; })
+    .sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); });
+}
+function setDirty(v){
+  dirty = !!v;
+  $("dirtyBadge").classList.toggle("hidden", !dirty);
+  $("stickyBar").classList.toggle("show", dirty);
+}
+
+/* ---------- profile list ---------- */
+function renderList(){
+  var box = $("profileList"), list = profileList();
+  if (!list.length){
+    box.innerHTML = '<div class="empty">No profiles yet.<br>' +
+      'Create one above — a device can then adopt it.</div>';
+    return;
+  }
+  box.innerHTML = list.map(function(p){
+    var claimed = !!(p.claimedBy && String(p.claimedBy).trim());
+    var who = p.claimedName || (claimed ? shortId(p.claimedBy) : "");
+    return '<div class="profile' + (p.id === selectedId ? " selected" : "") +
+      '" data-id="' + esc(p.id) + '">' +
+      '<div class="name">' + esc(p.name) +
+        (claimed ? '<span class="badge claimed">claimed</span>'
+                 : '<span class="badge">unclaimed</span>') + '</div>' +
+      '<div class="meta mono">id ' + esc(shortId(p.id)) + '…</div>' +
+      '<div class="meta">' + (claimed
+          ? "Claimed by " + esc(who) + " · last seen " +
+            '<span title="' + esc(absTime(p.lastSeen)) + '">' + esc(relTime(p.lastSeen)) + "</span>"
+          : "Not claimed by any device") + '</div>' +
+      '<div class="meta">Updated <span title="' + esc(absTime(p.updatedAt)) + '">' +
+        esc(relTime(p.updatedAt)) + "</span></div>" +
+      '<div class="acts">' +
+        '<button type="button" class="small" data-act="edit">Edit</button>' +
+        '<button type="button" class="small" data-act="copy">Copy</button>' +
+        (claimed ? '<button type="button" class="small" data-act="release">Release claim</button>' : "") +
+        '<button type="button" class="small danger" data-act="delete">Delete</button>' +
+      '</div></div>';
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll(".profile"), function(el){
+    el.addEventListener("click", function(ev){
+      var btn = ev.target.closest("button[data-act]");
+      var id = el.getAttribute("data-id");
+      if (!btn){ selectProfile(id); return; }
+      var act = btn.getAttribute("data-act");
+      if (act === "edit") selectProfile(id);
+      else if (act === "copy") copyProfile(id);
+      else if (act === "release") releaseClaim(id);
+      else if (act === "delete") deleteProfile(id);
+    });
+  });
+}
+
+/* ---------- edit form ---------- */
+function buildChecks(){
+  BOOLS.forEach(function(b){
+    var lab = document.createElement("label");
+    lab.className = "check";
+    lab.innerHTML = '<input type="checkbox" id="f_' + b[0] + '">' +
+      '<span><span class="t">' + esc(b[1]) + "</span>" +
+      (b[2] ? '<span class="d">' + esc(b[2]) + "</span>" : "") + "</span>";
+    $(b[4]).appendChild(lab);
+  });
+}
+function ensureOption(sel, value){
+  if (value == null || value === "") return;
+  for (var i = 0; i < sel.options.length; i++)
+    if (sel.options[i].value === String(value)) return;
+  var o = document.createElement("option");
+  o.value = String(value); o.textContent = String(value) + " (from device)";
+  sel.appendChild(o);
+}
+function argbToHex(argb){
+  var u = (Number(argb) || 0) >>> 0;
+  if (!u) u = 0xFFFFB84D;
+  return "#" + ("000000" + (u & 0xFFFFFF).toString(16)).slice(-6).toUpperCase();
+}
+function hexToArgb(hex, keepAlphaFrom){
+  var m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex||"").trim());
+  if (!m) return null;
+  var alpha = 0xFF;
+  var prev = (Number(keepAlphaFrom) || 0) >>> 0;
+  if (prev && (prev >>> 24) !== 0) alpha = prev >>> 24;
+  return ((alpha << 24) | parseInt(m[1], 16)) | 0;  // signed 32-bit, as Android stores it
+}
+function showAccent(argb){
+  var hex = argbToHex(argb);
+  $("f_accentColor").value = hex;
+  $("f_accentHex").value = hex;
+  $("accentArgb").textContent = "ARGB " + ((Number(argb)||0)|0) +
+    " (0x" + (((Number(argb)||0)>>>0).toString(16).toUpperCase().padStart(8,"0")) + ")";
+}
+function fillForm(p){
+  var s = p.settings || {};
+  $("noSelection").classList.add("hidden");
+  $("editForm").classList.remove("hidden");
+  $("editTitle").textContent = "Edit — " + p.name;
+  $("f_name").value = p.name || "";
+  $("f_id").value = p.id || "";
+  var claimed = !!(p.claimedBy && String(p.claimedBy).trim());
+  $("claimInfo").textContent = claimed
+    ? "Claimed by " + (p.claimedName || shortId(p.claimedBy)) +
+      " · last seen " + relTime(p.lastSeen) + " (" + absTime(p.lastSeen) + ")" +
+      " · updated " + relTime(p.updatedAt)
+    : "Unclaimed — any device can adopt this profile. Updated " + relTime(p.updatedAt) + ".";
+  $("f_deviceName").value = s.deviceName || "";
+  BOOLS.forEach(function(b){
+    $("f_" + b[0]).checked = (b[0] in s) ? !!s[b[0]] : b[3];
+  });
+  var vol = clampInt(s.intercomRingVolume, 0, 100, 80);
+  $("f_ringVol").value = vol; $("f_ringVolRange").value = vol;
+  ensureOption($("f_doorTimeout"), s.doorPopupTimeoutSec);
+  $("f_doorTimeout").value = String(
+    [15,30,60,120,300,0].indexOf(Number(s.doorPopupTimeoutSec)) >= 0
+      ? Number(s.doorPopupTimeoutSec) : 60);
+  ensureOption($("f_theme"), s.theme); $("f_theme").value = s.theme || "Dark Navy";
+  ensureOption($("f_bgStyle"), s.bgStyle); $("f_bgStyle").value = s.bgStyle || "Gradient";
+  $("f_columns").value = String(clampInt(s.columns, 0, 7, 0));
+  $("f_clockSize").value = String(clampInt(s.clockSize, 0, 2, 1));
+  $("f_clockSize").disabled = !$("f_showClock").checked;
+  showAccent(("accent" in s) ? s.accent : (0xFFFFB84D|0));
+  var rad = clampInt(s.radius, 0, 36, 24);
+  $("f_radius").value = rad; $("f_radiusRange").value = rad;
+  draftButtons = clone(Array.isArray(s.buttons) ? s.buttons : []);
+  renderButtons();
+  $("f_groups").value = JSON.stringify(Array.isArray(s.groups) ? s.groups : [], null, 2);
+  $("groupsError").textContent = "";
+  $("f_raw").value = JSON.stringify(s, null, 2);
+  $("rawError").textContent = "";
+  formTouched = false; rawTouched = false;
+}
+function clampInt(v, lo, hi, dflt){
+  v = Math.round(Number(v));
+  if (!isFinite(v)) return dflt;
+  return Math.max(lo, Math.min(hi, v));
+}
+function renderButtons(){
+  var box = $("buttonList");
+  if (!draftButtons.length){
+    box.innerHTML = '<div class="empty" style="padding:14px">No buttons in this profile yet.</div>';
+    return;
+  }
+  box.innerHTML = draftButtons.map(function(b, i){
+    b = (b && typeof b === "object") ? b : {};
+    var extra = [];
+    ["icon","url","color","spanW","spanH2","layout"].forEach(function(k){
+      if (b[k] !== undefined && b[k] !== "" && b[k] !== null)
+        extra.push(k + "=" + (typeof b[k] === "object" ? JSON.stringify(b[k]) : b[k]));
+    });
+    return '<div class="btnrow" data-i="' + i + '">' +
+      '<div class="grid">' +
+        '<label><span><span class="idx">#' + (i+1) + '</span> Label</span>' +
+          '<input type="text" data-k="label" value="' + esc(b.label || "") + '"></label>' +
+        '<label><span>Type</span>' +
+          '<input type="text" data-k="type" list="buttonTypes" value="' + esc(b.type || "entity") + '"></label>' +
+        '<label><span>Entity</span>' +
+          '<input type="text" data-k="entity" value="' + esc(b.entity || "") +
+          '" placeholder="light.kitchen" spellcheck="false"></label>' +
+        '<label><span>Action</span>' +
+          '<input type="text" data-k="action" value="' + esc(b.action || "toggle") + '"></label>' +
+      '</div>' +
+      '<div class="foot">' +
+        '<label><input type="checkbox" data-k="visible"' +
+          (b.visible === false ? "" : " checked") + '> Visible</label>' +
+        '<label><input type="checkbox" data-k="confirm"' +
+          (b.confirm ? " checked" : "") + '> Confirm before switching</label>' +
+        (extra.length ? '<span class="extra">' + esc(extra.join(" · ")) + '</span>' : "") +
+        '<span style="flex:1"></span>' +
+        '<button type="button" class="small" data-move="-1"' + (i===0?" disabled":"") + '>↑</button>' +
+        '<button type="button" class="small" data-move="1"' +
+          (i===draftButtons.length-1?" disabled":"") + '>↓</button>' +
+        '<button type="button" class="small danger" data-del="1">Delete</button>' +
+      '</div></div>';
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll(".btnrow"), function(row){
+    var i = Number(row.getAttribute("data-i"));
+    Array.prototype.forEach.call(row.querySelectorAll("input[data-k]"), function(inp){
+      inp.addEventListener("input", function(){
+        var k = inp.getAttribute("data-k");
+        if (!draftButtons[i] || typeof draftButtons[i] !== "object") draftButtons[i] = {};
+        draftButtons[i][k] = inp.type === "checkbox" ? inp.checked : inp.value;
+        markFormTouched();
+      });
+    });
+    Array.prototype.forEach.call(row.querySelectorAll("button"), function(btn){
+      btn.addEventListener("click", function(){
+        if (btn.hasAttribute("data-del")){
+          var lbl = (draftButtons[i] && draftButtons[i].label) || "this button";
+          if (!confirm('Delete button "' + lbl + '" from this profile?')) return;
+          draftButtons.splice(i,1);
+        } else {
+          var j = i + Number(btn.getAttribute("data-move"));
+          if (j < 0 || j >= draftButtons.length) return;
+          var t = draftButtons[i]; draftButtons[i] = draftButtons[j]; draftButtons[j] = t;
+        }
+        markFormTouched(); renderButtons();
+      });
+    });
+  });
+}
+function markFormTouched(){ formTouched = true; setDirty(true); }
+
+/* Read the form into the working copy. Returns true, or throws with a
+   message the user can act on. Unknown settings/button fields survive. */
+function collectForm(){
+  if (!selectedId || !profiles()[selectedId]) return true;
+  if (rawTouched && formTouched)
+    throw new Error("You edited both the form and the raw JSON. Press \"Apply JSON to form\" " +
+      "to use the JSON, or \"Refresh JSON from form\" to discard the JSON edits, then save.");
+  if (rawTouched) applyRaw();  // validates; loads JSON into the form fields
+  var p = profiles()[selectedId];
+  var name = $("f_name").value.trim();
+  if (!name) throw new Error("Profile name cannot be empty.");
+  var groups;
+  try { groups = JSON.parse($("f_groups").value || "[]"); }
+  catch(e){ $("groupsError").textContent = "Groups JSON is invalid: " + e.message;
+    throw new Error("Groups JSON is invalid: " + e.message); }
+  if (!Array.isArray(groups)){
+    $("groupsError").textContent = "Groups must be a JSON array [ … ].";
+    throw new Error("Groups must be a JSON array [ … ].");
+  }
+  $("groupsError").textContent = "";
+  var accent = hexToArgb($("f_accentHex").value, p.settings.accent);
+  if (accent === null)
+    throw new Error("Accent color must be a hex color like #FFB84D.");
+  var s = p.settings;  // mutate in place so unknown keys are preserved
+  p.name = name;
+  s.deviceName = $("f_deviceName").value.trim();
+  BOOLS.forEach(function(b){ s[b[0]] = $("f_" + b[0]).checked; });
+  s.intercomRingVolume = clampInt($("f_ringVol").value, 0, 100, 80);
+  s.doorPopupTimeoutSec = Number($("f_doorTimeout").value);
+  s.theme = $("f_theme").value;
+  s.bgStyle = $("f_bgStyle").value;
+  s.columns = clampInt($("f_columns").value, 0, 7, 0);   // 0=Auto, 1=2 … 7=8
+  s.clockSize = clampInt($("f_clockSize").value, 0, 2, 1);
+  s.accent = accent;
+  s.radius = clampInt($("f_radius").value, 0, 36, 24);
+  s.buttons = clone(draftButtons);
+  s.groups = groups;
+  var stripped = stripSecrets(s);
+  if (stripped) showMsg("Removed " + stripped +
+    " PIN/token/password field(s) — secrets are never stored in a profile.","warn");
+  return true;
+}
+function applyRaw(){
+  var parsed;
+  try { parsed = JSON.parse($("f_raw").value); }
+  catch(e){ $("rawError").textContent = "Invalid JSON: " + e.message;
+    throw new Error("Raw settings JSON is invalid: " + e.message); }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)){
+    $("rawError").textContent = "Settings must be a JSON object { … }.";
+    throw new Error("Raw settings must be a JSON object { … }.");
+  }
+  if (parsed.buttons !== undefined && !Array.isArray(parsed.buttons))
+    throw new Error("Raw settings: \"buttons\" must be an array.");
+  if (parsed.groups !== undefined && !Array.isArray(parsed.groups))
+    throw new Error("Raw settings: \"groups\" must be an array.");
+  var p = profiles()[selectedId];
+  if (!p) throw new Error("No profile selected.");
+  var stripped = stripSecrets(parsed);
+  p.settings = parsed;
+  if (!Array.isArray(p.settings.buttons)) p.settings.buttons = [];
+  if (!Array.isArray(p.settings.groups)) p.settings.groups = [];
+  var keepName = $("f_name").value;
+  fillForm(p);
+  $("f_name").value = keepName;  // name lives on the profile, not in settings
+  formTouched = true; rawTouched = false; setDirty(true);
+  $("rawError").textContent = stripped
+    ? "Applied. Removed " + stripped + " PIN/token/password field(s)." : "";
+  showMsg("Raw JSON applied to the form. Press Save / Push to send it to devices.","ok");
+}
+
+/* ---------- profile operations (local until Save / Push) ---------- */
+function selectProfile(id){
+  if (id === selectedId) return;
+  try { collectForm(); }   // keep unsaved edits in the working copy
+  catch(e){ showMsg(e.message + " Fix it before switching profiles.","err"); return; }
+  selectedId = id;
+  renderList();
+  if (id && profiles()[id]) fillForm(profiles()[id]);
+  else { $("editForm").classList.add("hidden");
+         $("noSelection").classList.remove("hidden"); }
+}
+function createProfile(){
+  var name = $("newName").value.trim();
+  if (!name){ showMsg("Type a name for the new profile first.","warn");
+    $("newName").focus(); return; }
+  try { collectForm(); } catch(e){ showMsg(e.message,"err"); return; }
+  var id = uuid();
+  profiles()[id] = { id:id, name:name, updatedAt:Date.now(),
+    claimedBy:"", claimedName:"", lastSeen:0, settings:defaultSettings() };
+  $("newName").value = "";
+  selectedId = null;  // force re-select below
+  setDirty(true); selectProfile(id);
+  showMsg('Created "' + name + '" locally. Set it up, then Save / Push. ' +
+    "A device can claim it after the push.","ok");
+}
+function copyProfile(id){
+  try { collectForm(); } catch(e){ showMsg(e.message,"err"); return; }
+  var src = profiles()[id]; if (!src) return;
+  var nid = uuid(), copy = clone(src);
+  copy.id = nid; copy.name = src.name + " copy";
+  copy.claimedBy = ""; copy.claimedName = ""; copy.lastSeen = 0;
+  copy.updatedAt = Date.now();
+  stripSecrets(copy.settings);
+  profiles()[nid] = copy;
+  selectedId = null; setDirty(true); selectProfile(nid);
+  showMsg('Copied to "' + copy.name + '" (unclaimed). Save / Push to publish it.',"ok");
+}
+function deleteProfile(id){
+  var p = profiles()[id]; if (!p) return;
+  var claimed = !!(p.claimedBy && String(p.claimedBy).trim());
+  if (!confirm('Delete profile "' + p.name + '"?' +
+      (claimed ? "\n\nIt is claimed by " + (p.claimedName || shortId(p.claimedBy)) +
+        " — that device will lose its central profile on the next push." : "") +
+      "\n\nThis takes effect when you Save / Push."))
+    return;
+  if (id === selectedId){ selectedId = null; formTouched = rawTouched = false; }
+  delete profiles()[id];
+  setDirty(true); renderList();
+  var rest = profileList();
+  if (!selectedId && rest.length) selectProfile(rest[0].id);
+  else if (!rest.length){
+    $("editForm").classList.add("hidden");
+    $("noSelection").classList.remove("hidden");
+  } else if (selectedId && profiles()[selectedId]) fillForm(profiles()[selectedId]);
+  showMsg('Deleted "' + p.name + '" locally. Save / Push to publish the deletion.',"warn");
+}
+function releaseClaim(id){
+  var p = profiles()[id]; if (!p) return;
+  if (!confirm('Release the claim on "' + p.name + '" (claimed by ' +
+      (p.claimedName || shortId(p.claimedBy)) + ")?\n\n" +
+      "Another device will be able to adopt this profile. " +
+      "This takes effect when you Save / Push."))
+    return;
+  if (id === selectedId){ try { collectForm(); } catch(e){ showMsg(e.message,"err"); return; } }
+  p.claimedBy = ""; p.claimedName = "";
+  setDirty(true); renderList();
+  if (id === selectedId) fillForm(p);
+  showMsg('Claim on "' + p.name + '" released locally. Save / Push to publish it.',"ok");
+}
+
+/* ---------- save / push with conflict check ---------- */
+/* Heartbeat-ish fields a device may update on its own; a change to only
+   these is merged silently instead of raising a conflict. */
+var CLAIM_FIELDS = ["claimedBy","claimedName","lastSeen"];
+function profileChanged(a, b, ignoreClaim){
+  if (!a || !b) return a !== b;
+  var x = clone(a), y = clone(b);
+  delete x.updatedAt; delete y.updatedAt;
+  if (ignoreClaim) CLAIM_FIELDS.forEach(function(k){ delete x[k]; delete y[k]; });
+  return !deepEq(x, y);
+}
+function savePush(){
+  if (busy) return;
+  if (!connected){ showMsg("Not connected. Press Connect first.","err"); return; }
+  try { collectForm(); } catch(e){ showMsg(e.message,"err"); return; }
+  busy = true; setBusy(true); showMsg("Checking Home Assistant for newer changes…","warn");
+  var now = Date.now();
+  fetchRoot().then(function(fresh){
+    var loaded = loadedRoot || {version:1, profiles:{}};
+    var ids = {};
+    [loaded.profiles, root.profiles, fresh.profiles].forEach(function(m){
+      Object.keys(m||{}).forEach(function(id){ ids[id] = 1; });
+    });
+    var conflicts = [], merged = clone(fresh);
+    if (!merged.profiles) merged.profiles = {};
+    Object.keys(ids).forEach(function(id){
+      var L = loaded.profiles[id], W = root.profiles[id], F = fresh.profiles[id];
+      var localChanged = (!L && !!W) || (!!L && !W) || (!!L && !!W && profileChanged(L, W, false));
+      if (!localChanged) return;  // keep fresh copy untouched
+      var serverChanged = (!L && !!F) || (!!L && !F) ||
+        (!!L && !!F && (toMs(F.updatedAt) > toMs(L.updatedAt) ||
+                        profileChanged(L, F, true)));
+      if (serverChanged)
+        conflicts.push({id:id, name:(W||F||L||{}).name || shortId(id),
+          freshUpdatedAt:F && F.updatedAt, deletedOnServer:!!L && !F,
+          deletedLocally:!!L && !W});
+      if (!W){ delete merged.profiles[id]; return; }  // local deletion
+      var out = clone(W);
+      /* Fields the user did not touch locally keep the server's newer
+         value — e.g. a device claiming the profile while you edit it,
+         or settings a device pushed while you only released a claim. */
+      if (L && F){
+        Object.keys(F).concat(Object.keys(L)).forEach(function(k){
+          if (k === "updatedAt" || k === "id") return;
+          if (deepEq(W[k], L[k])){
+            if (k in F) out[k] = clone(F[k]); else delete out[k];
+          }
+        });
+      }
+      out.updatedAt = now;
+      merged.profiles[id] = out;
+    });
+    /* Save with no local edits still bumps the selected profile and
+       fires the event, so it works as a plain "push again". */
+    if (selectedId && merged.profiles[selectedId] &&
+        !conflicts.some(function(c){ return c.id === selectedId; }))
+      merged.profiles[selectedId].updatedAt = now;
+    if (conflicts.length){
+      var lines = conflicts.map(function(c){
+        return "• \"" + c.name + "\"" +
+          (c.deletedOnServer ? " was deleted on the server"
+           : c.deletedLocally ? " changed on the server (updated " +
+               relTime(c.freshUpdatedAt) + ") and you deleted it here"
+           : " changed on the server (updated " + relTime(c.freshUpdatedAt) +
+             ", " + absTime(c.freshUpdatedAt) + ")");
+      }).join("\n");
+      if (!confirm("This profile data changed in Home Assistant since you loaded it:\n\n" +
+          lines + "\n\nOverwrite with your version? (Last write wins. " +
+          "Profiles you did not touch keep the server's newer copy either way.)\n\n" +
+          "Cancel to reload instead and re-apply your edits."))
+        throw {cancelled:true,
+          message:"Save cancelled — nothing was overwritten. Use Reload to see the newer server copy."};
+    }
+    stripSecrets(merged);
+    showMsg("Saving to Home Assistant…","warn");
+    return sendCmd("frontend/set_user_data", {key:STORAGE_KEY, value:merged})
+      .then(function(){
+        root = clone(merged); loadedRoot = clone(merged);
+        setDirty(false); formTouched = rawTouched = false;
+        renderList();
+        if (selectedId && profiles()[selectedId]) fillForm(profiles()[selectedId]);
+        return sendCmd("fire_event", {
+          event_type:"homeautomations_profiles",
+          event_data:{action:"updated", profileId:selectedId || ""}
+        }).then(function(){
+          showMsg("Saved and pushed. Devices will pull the new profile settings.","ok");
+        }, function(e){
+          showMsg("Saved to Home Assistant, but the push event failed (" + e.message +
+            "). Devices will still pick it up on their next check.","warn");
+        });
+      });
+  }).catch(function(e){
+    showMsg(e.message || String(e), e.cancelled ? "warn" : "err");
+  }).then(function(){ busy = false; setBusy(false); });
+}
+function setBusy(v){
+  ["saveBtn","saveBtnTop","saveBtnSticky","reloadBtn","reloadBtn2",
+   "createBtn","discardBtn"].forEach(function(id){ $(id).disabled = v; });
+}
+function reload(force){
+  if (!connected){ showMsg("Not connected. Press Connect first.","err"); return; }
+  if (dirty && !force &&
+      !confirm("You have unsaved changes. Reloading discards them. Continue?"))
+    return;
+  busy = true; setBusy(true); showMsg("Loading profiles from Home Assistant…","warn");
+  fetchRoot().then(function(fresh){
+    root = clone(fresh); loadedRoot = clone(fresh);
+    setDirty(false); formTouched = rawTouched = false;
+    $("mainLayout").style.display = "";
+    if (!selectedId || !profiles()[selectedId]){
+      var list = profileList();
+      selectedId = list.length ? list[0].id : null;
+    }
+    renderList();
+    if (selectedId) fillForm(profiles()[selectedId]);
+    else { $("editForm").classList.add("hidden");
+           $("noSelection").classList.remove("hidden"); }
+    var n = profileList().length;
+    showMsg("Loaded " + n + " profile" + (n===1?"":"s") + " from Home Assistant." +
+      (n===0 ? " If you expected profiles here, check the token belongs to the same " +
+               "Home Assistant user as the app token." : ""), "ok");
+  }).catch(function(e){ showMsg("Could not load profiles: " + e.message,"err"); })
+    .then(function(){ busy = false; setBusy(false); });
+}
+
+/* ---------- wiring ---------- */
+function init(){
+  buildChecks();
+  loadCreds();
+  $("connectBtn").addEventListener("click", function(){
+    connect().then(function(){ reload(!dirty); }).catch(function(){});
+  });
+  $("haToken").addEventListener("keydown", function(e){
+    if (e.key === "Enter"){ e.preventDefault(); $("connectBtn").click(); }
+  });
+  $("disconnectBtn").addEventListener("click", function(){ disconnect(false); });
+  $("forgetBtn").addEventListener("click", function(){
+    try { localStorage.removeItem(LS_TOKEN); localStorage.removeItem(LS_URL);
+          sessionStorage.removeItem(LS_TOKEN); sessionStorage.removeItem(LS_URL); }
+    catch(e){}
+    $("haToken").value = ""; $("remember").checked = false;
+    showMsg("Saved token forgotten on this computer.","ok");
+  });
+  $("remember").addEventListener("change", function(){
+    if (connected || $("haToken").value.trim()) saveCreds();
+  });
+  $("createBtn").addEventListener("click", createProfile);
+  $("newName").addEventListener("keydown", function(e){
+    if (e.key === "Enter"){ e.preventDefault(); createProfile(); }
+  });
+  ["saveBtn","saveBtnTop","saveBtnSticky"].forEach(function(id){
+    $(id).addEventListener("click", savePush);
+  });
+  $("reloadBtn").addEventListener("click", function(){ reload(false); });
+  $("reloadBtn2").addEventListener("click", function(){ reload(false); });
+  $("discardBtn").addEventListener("click", function(){ reload(false); });
+  $("editForm").addEventListener("submit", function(e){ e.preventDefault(); savePush(); });
+  $("editForm").addEventListener("input", function(e){
+    if (e.target === $("f_raw")){ rawTouched = true; setDirty(true); }
+    else if (e.target.closest && e.target.closest("#buttonList")){ /* handled per-row */ }
+    else markFormTouched();
+    if (e.target === $("f_name"))
+      $("editTitle").textContent = "Edit — " + e.target.value;
+    if (e.target === $("f_showClock"))
+      $("f_clockSize").disabled = !e.target.checked;
+  });
+  $("f_ringVolRange").addEventListener("input", function(){
+    $("f_ringVol").value = this.value; });
+  $("f_ringVol").addEventListener("input", function(){
+    $("f_ringVolRange").value = clampInt(this.value, 0, 100, 80); });
+  $("f_radiusRange").addEventListener("input", function(){
+    $("f_radius").value = this.value; });
+  $("f_radius").addEventListener("input", function(){
+    $("f_radiusRange").value = clampInt(this.value, 0, 36, 24); });
+  $("f_accentColor").addEventListener("input", function(){
+    var p = profiles()[selectedId];
+    showAccent(hexToArgb(this.value, p && p.settings.accent));
+  });
+  $("f_accentHex").addEventListener("input", function(){
+    var p = profiles()[selectedId];
+    var a = hexToArgb(this.value, p && p.settings.accent);
+    if (a !== null){ $("f_accentColor").value = argbToHex(a);
+      $("accentArgb").textContent = "ARGB " + a + " (0x" +
+        (a>>>0).toString(16).toUpperCase().padStart(8,"0") + ")"; }
+  });
+  $("addButtonBtn").addEventListener("click", function(){
+    draftButtons.push({label:"New Button", type:"entity", entity:"",
+      action:"toggle", visible:true, confirm:false});
+    markFormTouched(); renderButtons();
+    var rows = $("buttonList").querySelectorAll(".btnrow input[data-k=label]");
+    if (rows.length){ var last = rows[rows.length-1]; last.focus(); last.select(); }
+  });
+  $("applyRawBtn").addEventListener("click", function(){
+    try { applyRaw(); } catch(e){ showMsg(e.message,"err"); }
+  });
+  $("refreshRawBtn").addEventListener("click", function(){
+    try {
+      rawTouched = false;  // form wins
+      collectForm();
+      $("f_raw").value = JSON.stringify(profiles()[selectedId].settings, null, 2);
+      $("rawError").textContent = "";
+    } catch(e){ showMsg(e.message,"err"); }
+  });
+  window.addEventListener("beforeunload", function(e){
+    if (dirty){ e.preventDefault(); e.returnValue = ""; }
+  });
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>

@@ -302,7 +302,7 @@
           <label class="field narrow"><span>Background</span>
             <select id="f_bgStyle"><option>Gradient</option><option>Solid</option></select>
           </label>
-          <label class="field narrow"><span>Grid columns</span>
+          <label class="field narrow"><span>Grid columns (preference — capped to fit a phone)</span>
             <select id="f_columns">
               <option value="0">Auto</option><option value="1">2</option>
               <option value="2">3</option><option value="3">4</option>
@@ -345,10 +345,10 @@
         <div class="canvas-tools">
           <label class="field"><span>Layout to edit (columns)</span>
             <select id="layoutCols">
-              <option value="2">2 columns — phone</option>
+              <option value="2">2 columns — phone layout</option>
               <option value="3">3 columns</option>
               <option value="4">4 columns</option>
-              <option value="5">5 columns — tablet</option>
+              <option value="5">5 columns — tablet layout</option>
               <option value="6">6 columns</option>
               <option value="7">7 columns</option>
               <option value="8">8 columns</option>
@@ -1106,19 +1106,55 @@ function clampInt(v, lo, hi, dflt){
    spanW columns, spanH2 half-rows (1=slim 0.5 .. 12=6 tall).
    Gaps stay; dropping/growing onto tiles pushes them down. */
 var MAX_SPAN_H_HALF = 12;
-function spanWOf(b, cols){
-  return Math.max(1, Math.min(Math.max(1, cols),
-    Math.round(Number(b && b.spanW) || 1)));
+/* v2.34: spans per column count, like positions:
+   spans{"2":{w,h2},"5":{w,h2}}; legacy global spanW/spanH2 is
+   the fallback for a column count with no entry. Resizing the
+   phone layout never changes tablet tile sizes. */
+function spanEntry(b, cols){
+  var e = b && b.spans && b.spans[String(cols)];
+  return (e && typeof e === "object") ? e : null;
 }
-function spanHHalfOf(b){
+function spanWOf(b, cols){
+  var e = spanEntry(b, cols);
+  var w = (e && e.w !== undefined) ? e.w : (b && b.spanW);
+  return Math.max(1, Math.min(Math.max(1, cols),
+    Math.round(Number(w) || 1)));
+}
+function spanHHalfOf(b, cols){
   if (!b) return 2;
+  var e = spanEntry(b, cols);
+  if (e && e.h2 !== undefined)
+    return Math.max(1, Math.min(MAX_SPAN_H_HALF,
+      Math.round(Number(e.h2) || 2)));
   if (b.spanH2 !== undefined)
     return Math.max(1, Math.min(MAX_SPAN_H_HALF,
       Math.round(Number(b.spanH2) || 2)));
   return Math.max(1, Math.min(2, Math.round(Number(b.spanH) || 1))) * 2;
 }
-function putSpans(b, w, half){
-  b.spanW = w; b.spanH2 = half; b.spanH = half / 2;
+function putSpans(b, cols, w, half){
+  if (!b.spans || typeof b.spans !== "object") b.spans = {};
+  b.spans[String(Math.max(2, Math.min(8, cols)))] = {w: w, h2: half};
+  /* legacy global span deliberately not overwritten */
+}
+/* Mirror of app adaptSpanForCols: first show at a narrower
+   column count than an existing layout (tablet profile, phone
+   layout) derives a smaller span for this count only. */
+function adaptSpanForCols(b, cols){
+  if (!b || spanEntry(b, cols) || !b.layout) return false;
+  var source = -1;
+  Object.keys(b.layout).forEach(function(k){
+    var n = Number(k);
+    if (n > cols && (source < 0 || n < source)) source = n;
+  });
+  if (source < 0) return false;
+  var w = spanWOf(b, source), h = spanHHalfOf(b, source);
+  var w2 = Math.max(1, Math.min(cols, Math.ceil(w * cols / source)));
+  if (b.type === "web") w2 = Math.min(cols, Math.max(w2, 2));
+  var h2 = h <= 2 ? h : Math.max(2, Math.min(MAX_SPAN_H_HALF,
+    Math.ceil(h * cols / source)));
+  if (w2 === spanWOf(b, cols) && h2 === spanHHalfOf(b, cols)) return false;
+  putSpans(b, cols, w2, h2);
+  return true;
 }
 function spanLabel(w, half){
   return w + "×" + (half % 2 === 0 ? String(half/2)
@@ -1158,14 +1194,18 @@ function visibleButtons(){
    for cols, mirroring the app: no positions at all -> shelf-pack
    migration; otherwise keep valid ones, relocate clashes/new. */
 function ensureLayout(cols){
+  var adapted = false;
+  draftButtons.forEach(function(b){
+    if (b && adaptSpanForCols(b, cols)) adapted = true;
+  });
   var vis = visibleButtons();
-  if (!vis.length) return false;
+  if (!vis.length) return adapted;
   var anyPos = vis.some(function(b){ return layoutPos(b, cols); });
-  var changed = false, occupied = [];
+  var changed = adapted, occupied = [];
   if (!anyPos){
     var col = 0, row = 0, rowH = 0;
     vis.forEach(function(b){
-      var w = spanWOf(b, cols), h = spanHHalfOf(b);
+      var w = spanWOf(b, cols), h = spanHHalfOf(b, cols);
       if (col + w > cols){ col = 0; row += rowH; rowH = 0; }
       putLayoutPos(b, cols, col, row);
       occupied.push([col,row,w,h]);
@@ -1174,7 +1214,7 @@ function ensureLayout(cols){
   } else {
     var unplaced = [];
     vis.forEach(function(b){
-      var w = spanWOf(b, cols), h = spanHHalfOf(b), p = layoutPos(b, cols);
+      var w = spanWOf(b, cols), h = spanHHalfOf(b, cols), p = layoutPos(b, cols);
       if (!p){ unplaced.push(b); return; }
       var c = Math.max(0, Math.min(cols - w, p[0]));
       var r = Math.max(0, Math.min(400, p[1]));
@@ -1185,7 +1225,7 @@ function ensureLayout(cols){
       occupied.push([c,r,w,h]);
     });
     unplaced.forEach(function(b){
-      var w = spanWOf(b, cols), h = spanHHalfOf(b);
+      var w = spanWOf(b, cols), h = spanHHalfOf(b, cols);
       var cell = firstFreeCell(cols, w, h, occupied);
       putLayoutPos(b, cols, cell[0], cell[1]);
       occupied.push([cell[0],cell[1],w,h]); changed = true;
@@ -1205,7 +1245,7 @@ function resolvePushDown(cols, anchorIdx, posMap){
       return out[a][1] !== out[b][1] ? out[a][1]-out[b][1]
                                      : out[a][0]-out[b][0]; });
   rest.forEach(function(i){
-    var b = draftButtons[i], w = spanWOf(b, cols), h = spanHHalfOf(b);
+    var b = draftButtons[i], w = spanWOf(b, cols), h = spanHHalfOf(b, cols);
     var p = out[i];
     p[0] = Math.max(0, Math.min(cols - w, p[0]));
     p[1] = Math.max(0, p[1]);
@@ -1214,8 +1254,8 @@ function resolvePushDown(cols, anchorIdx, posMap){
       placed.forEach(function(j){
         var q = draftButtons[j], qp = out[j];
         if (rectsOverlap(p[0],p[1],w,h,qp[0],qp[1],
-              spanWOf(q,cols),spanHHalfOf(q)))
-          pushTo = Math.max(pushTo, qp[1] + spanHHalfOf(q));
+              spanWOf(q,cols),spanHHalfOf(q, cols)))
+          pushTo = Math.max(pushTo, qp[1] + spanHHalfOf(q, cols));
       });
       if (pushTo < 0) break;
       p[1] = pushTo;
@@ -1254,7 +1294,7 @@ function validateLayout(){
       if (!b || b.visible === false) return;
       var p = layoutPos(b, cols);
       if (!p) return; // app assigns first-free on the device
-      var w = spanWOf(b, cols), h = spanHHalfOf(b);
+      var w = spanWOf(b, cols), h = spanHHalfOf(b, cols);
       if (p[0] < 0 || p[1] < 0 || p[0] + w > cols)
         problems.push('"' + (b.label||("#"+(i+1))) + '" is outside the ' +
           cols + "-column grid");
@@ -1339,7 +1379,7 @@ function renderCanvas(previewMap){
   var maxBottom = 4;
   Object.keys(posMap).forEach(function(k){
     var b = draftButtons[Number(k)];
-    maxBottom = Math.max(maxBottom, posMap[k][1] + spanHHalfOf(b));
+    maxBottom = Math.max(maxBottom, posMap[k][1] + spanHHalfOf(b, layoutColsVal));
   });
   var rows = maxBottom + 2; // drop space below, like app edit mode
   canvas.style.width = m.width + "px";
@@ -1352,7 +1392,7 @@ function renderCanvas(previewMap){
         (m.halfH-10) + 'px"></div>';
   draftButtons.forEach(function(b, i){
     if (!b || b.visible === false || !posMap[i]) return;
-    var w = spanWOf(b, m.cols), h = spanHHalfOf(b);
+    var w = spanWOf(b, m.cols), h = spanHHalfOf(b, m.cols);
     var x = posMap[i][0]*m.cellW, y = posMap[i][1]*m.halfH;
     var tw = w*m.cellW - 10, th = h*m.halfH - 10;
     var color = "";
@@ -1411,11 +1451,11 @@ function renderHiddenList(){
           if (Number(k) !== i)
             occ.push([map[k][0], map[k][1],
               spanWOf(draftButtons[Number(k)], layoutColsVal),
-              spanHHalfOf(draftButtons[Number(k)])]);
+              spanHHalfOf(draftButtons[Number(k)], layoutColsVal)]);
         });
         var cell = firstFreeCell(layoutColsVal,
           spanWOf(draftButtons[i], layoutColsVal),
-          spanHHalfOf(draftButtons[i]), occ);
+          spanHHalfOf(draftButtons[i], layoutColsVal), occ);
         putLayoutPos(draftButtons[i], layoutColsVal, cell[0], cell[1]);
         selectedButton = i;
         markFormTouched();
@@ -1441,7 +1481,7 @@ function startTileDrag(i, mode, startX, startY, m){
   var b = draftButtons[i];
   if (!b) return;
   var origPos = (layoutPos(b, layoutColsVal) || [0,0]).slice();
-  var origW = spanWOf(b, layoutColsVal), origH = spanHHalfOf(b);
+  var origW = spanWOf(b, layoutColsVal), origH = spanHHalfOf(b, layoutColsVal);
   var baseMap = currentPosMap(layoutColsVal);
   var moved = false;
   function markDragging(){
@@ -1471,7 +1511,7 @@ function startTileDrag(i, mode, startX, startY, m){
       if (mode === "bottom" || mode === "corner")
         h = Math.max(1, Math.min(MAX_SPAN_H_HALF,
           origH + Math.round(dy / m.halfH)));
-      putSpans(b, w, h);
+      putSpans(b, layoutColsVal, w, h);
       renderCanvas(resolvePushDown(layoutColsVal, i, clone(baseMap)));
       renderSelectedPanel(true);
     }
@@ -1509,7 +1549,7 @@ function renderSelectedPanel(keepFocus){
   }
   var activeId = keepFocus && document.activeElement
     ? document.activeElement.id : null;
-  var w = spanWOf(b, layoutColsVal), h = spanHHalfOf(b);
+  var w = spanWOf(b, layoutColsVal), h = spanHHalfOf(b, layoutColsVal);
   var groupOpts = draftGroups.map(function(g){
     return '<option value="' + esc(g.name || "") + '"' +
       (b.group === g.name ? " selected" : "") + '>' +
@@ -1581,7 +1621,7 @@ function renderSelectedPanel(keepFocus){
     var pos = layoutPos(b, layoutColsVal) || [0,0];
     var nw = Math.max(1, Math.min(layoutColsVal - pos[0], w + dw));
     var nh = Math.max(1, Math.min(MAX_SPAN_H_HALF, h + dh));
-    putSpans(b, nw, nh);
+    putSpans(b, layoutColsVal, nw, nh);
     applyPosMap(layoutColsVal, resolvePushDown(layoutColsVal,
       selectedButton, currentPosMap(layoutColsVal)));
     markFormTouched(); renderCanvas(); renderSelectedPanel();
@@ -1601,6 +1641,7 @@ function renderSelectedPanel(keepFocus){
     var copy = clone(b);
     copy.label = (copy.label || "Button") + " copy";
     if (copy.layout) delete copy.layout[layoutColsVal];
+    if (copy.spans) delete copy.spans[layoutColsVal];
     draftButtons.push(copy);
     selectedButton = draftButtons.length - 1;
     ensureLayout(layoutColsVal);

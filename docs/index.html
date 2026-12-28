@@ -115,6 +115,50 @@
   .stickybar .txt{flex:1;color:var(--warn);font-size:14px;min-width:200px}
   .empty{color:var(--muted);text-align:center;padding:26px 10px}
   .hidden{display:none!important}
+  /* ---- visual layout editor ---- */
+  .canvas-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0}
+  .canvas-tools label.field{margin:0;flex:0 1 190px}
+  .device-info{flex:1 1 260px;color:var(--muted);font-size:13px;padding-bottom:8px}
+  .device-info b{color:var(--text)}
+  .canvas-wrap{overflow:auto;border:1px solid var(--border-soft);border-radius:14px;
+    background:radial-gradient(circle at 20% 0%,#1a2c5e 0,#0b1226 55%);padding:14px}
+  .canvas{position:relative;margin:0 auto;touch-action:none;user-select:none;
+    -webkit-user-select:none;border-radius:10px}
+  .canvas .cell{position:absolute;border:1px dashed rgba(169,184,221,.16);
+    border-radius:12px;pointer-events:none}
+  .tile{position:absolute;border-radius:18px;border:1px solid var(--border);
+    background:linear-gradient(150deg,rgba(43,66,128,.95),rgba(20,32,74,.95));
+    color:var(--text);padding:10px 12px;cursor:grab;overflow:hidden;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);touch-action:none}
+  .tile:active{cursor:grabbing}
+  .tile.selected{outline:3px solid var(--accent);outline-offset:-1px;z-index:5}
+  .tile.dragging{opacity:.92;z-index:9;box-shadow:0 14px 30px rgba(0,0,0,.5)}
+  .tile .glyph{font-size:22px;line-height:1.1}
+  .tile .tlabel{font-weight:700;font-size:15px;margin-top:5px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .tile .tsub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;margin-top:2px}
+  .tile .tspan{position:absolute;left:10px;bottom:7px;color:var(--accent);
+    font-size:11.5px;font-weight:700}
+  .tile.slim{display:flex;align-items:center;gap:10px;padding:6px 12px}
+  .tile.slim .glyph{font-size:18px}
+  .tile.slim .tlabel{margin:0}
+  .tile.slim .tsub{display:none}
+  .handle{position:absolute;z-index:6;touch-action:none}
+  .handle.right{right:0;top:18%;width:16px;height:64%;cursor:ew-resize}
+  .handle.bottom{bottom:0;left:18%;height:16px;width:64%;cursor:ns-resize}
+  .handle.corner{right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize}
+  .handle.corner:after{content:"⤡";position:absolute;right:3px;bottom:1px;
+    color:var(--accent);font-size:15px;font-weight:700}
+  .selected-panel{border:1px solid var(--border-soft);border-radius:12px;
+    padding:12px;margin-top:12px;background:rgba(10,19,48,.55)}
+  .hidden-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .hidden-chip{border:1px solid var(--border-soft);border-radius:999px;
+    padding:5px 6px 5px 12px;display:flex;gap:8px;align-items:center;
+    color:var(--muted);font-size:13px}
+  .grouprow{border:1px solid var(--border-soft);border-radius:12px;padding:10px;
+    margin-bottom:9px;background:rgba(10,19,48,.55)}
+  .auth-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}
 </style>
 </head>
 <body>
@@ -128,35 +172,48 @@
   <section class="card" id="connectCard">
     <h2>Connect to Home Assistant</h2>
     <p class="hint" style="margin-top:0">
-      Profiles are stored in Home Assistant's per-user storage, so the token must belong to
-      <b>the same Home Assistant user as the token in the app</b> — a token from a different
-      user will see a different (empty) set of profiles.
-      Create one in Home Assistant under <b>Profile → Security → Long-lived access tokens</b>.
-      The token is never written into a profile.
+      Just log in — no key to paste. You will sign in on your own Home Assistant
+      (username, password, and MFA if you use it), then come back here.
+      This browser stays logged in and reconnects automatically next visit.
+      Log in as <b>the same Home Assistant user the app uses</b>, because profiles
+      are stored per user.
     </p>
     <div class="row">
       <label class="field" style="flex:2 1 300px"><span>Home Assistant URL</span>
         <input type="text" id="haUrl" value="https://homeassistant118.ddns.net"
                autocomplete="url" spellcheck="false">
       </label>
-      <label class="field" style="flex:2 1 300px"><span>Long-lived access token</span>
-        <input type="password" id="haToken" autocomplete="off" spellcheck="false"
-               placeholder="Paste token">
-      </label>
     </div>
-    <div class="row" style="align-items:center">
-      <label class="check" style="flex:0 1 380px">
-        <input type="checkbox" id="remember">
-        <span><span class="t">Remember on this computer</span>
-        <span class="d">Off: kept only for this browser tab session. On: stored in this
-        browser's local storage until you forget it.</span></span>
-      </label>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <button class="primary" id="connectBtn">Connect</button>
-        <button id="disconnectBtn" class="hidden">Disconnect</button>
-        <button id="forgetBtn" class="ghost small">Forget saved token</button>
+    <div class="auth-actions">
+      <button class="primary" id="loginBtn">Log in with Home Assistant</button>
+      <button id="disconnectBtn" class="hidden">Disconnect</button>
+      <button id="logoutBtn" class="ghost small hidden">Log out / forget login</button>
+      <span class="hint" id="authInfo"></span>
+    </div>
+    <details style="margin-top:14px">
+      <summary>Fallback: connect with a long-lived token instead</summary>
+      <p class="hint">Only needed if login does not work in this browser.
+        Create a token in Home Assistant under
+        <b>Profile → Security → Long-lived access tokens</b>, for the same user as the app.</p>
+      <div class="row">
+        <label class="field" style="flex:2 1 300px"><span>Long-lived access token</span>
+          <input type="password" id="haToken" autocomplete="off" spellcheck="false"
+                 placeholder="Paste token">
+        </label>
       </div>
-    </div>
+      <div class="row" style="align-items:center">
+        <label class="check" style="flex:0 1 380px">
+          <input type="checkbox" id="remember">
+          <span><span class="t">Remember token on this computer</span>
+          <span class="d">Off: kept only for this browser tab session. On: stored in this
+          browser's local storage until you forget it.</span></span>
+        </label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button id="connectBtn">Connect with token</button>
+          <button id="forgetBtn" class="ghost small">Forget saved token</button>
+        </div>
+      </div>
+    </details>
     <div class="status" style="margin-top:12px">
       <span class="dot" id="statusDot"></span><span id="statusText">Not connected</span>
     </div>
@@ -278,12 +335,33 @@
           </label>
         </div>
 
-        <h3>Dashboard buttons</h3>
-        <p class="hint" style="margin-top:0">Order here is the order on the dashboard.
-          Size, position, icon, URL and color set on the device are kept as-is;
-          edit those in Advanced JSON below if you must.</p>
-        <div id="buttonList"></div>
-        <button type="button" id="addButtonBtn">+ Add button</button>
+        <h3>Dashboard layout — drag the buttons</h3>
+        <p class="hint" style="margin-top:0">This is the device's dashboard, to scale.
+          <b>Drag a tile</b> to move it (gaps stay gaps; tiles in the way are pushed down,
+          same as on the tablet). <b>Drag its right/bottom edge or corner</b> to resize.
+          Click a tile to edit it below. Phone and tablet layouts are independent —
+          pick which column layout you are editing. Nothing reaches the device until
+          <b>Save / Push</b>.</p>
+        <div class="canvas-tools">
+          <label class="field"><span>Layout to edit (columns)</span>
+            <select id="layoutCols">
+              <option value="2">2 columns — phone</option>
+              <option value="3">3 columns</option>
+              <option value="4">4 columns</option>
+              <option value="5">5 columns — tablet</option>
+              <option value="6">6 columns</option>
+              <option value="7">7 columns</option>
+              <option value="8">8 columns</option>
+            </select>
+          </label>
+          <div class="device-info" id="deviceInfo"></div>
+          <button type="button" id="addButtonBtn">+ Add button</button>
+        </div>
+        <div class="canvas-wrap" id="canvasWrap">
+          <div class="canvas" id="layoutCanvas"></div>
+        </div>
+        <div id="hiddenList" class="hidden-list"></div>
+        <div class="selected-panel" id="selectedPanel"></div>
         <datalist id="buttonTypes">
           <option value="entity"></option><option value="thermostat"></option>
           <option value="ring"></option><option value="fridge"></option>
@@ -292,11 +370,20 @@
           <option value="all"></option><option value="intercom"></option>
         </datalist>
 
-        <h3>Groups (JSON)</h3>
-        <label class="field"><span>Array of group objects, exactly as the app stores them</span>
-          <textarea id="f_groups" class="small" spellcheck="false"></textarea>
-        </label>
-        <p class="hint" id="groupsError" style="color:var(--danger)"></p>
+        <h3>Groups</h3>
+        <p class="hint" style="margin-top:0">A group button switches all its member
+          entities together. Members are entity IDs, one per line.</p>
+        <div id="groupList"></div>
+        <button type="button" id="addGroupBtn">+ Add group</button>
+        <details style="margin-top:12px">
+          <summary>Groups JSON (advanced)</summary>
+          <label class="field" style="margin-top:10px">
+            <span>Array of group objects, exactly as the app stores them</span>
+            <textarea id="f_groups" class="small" spellcheck="false"></textarea>
+          </label>
+          <p class="hint" id="groupsError" style="color:var(--danger)"></p>
+          <button type="button" id="applyGroupsBtn">Apply groups JSON</button>
+        </details>
 
         <h3>Advanced</h3>
         <details id="rawDetails">
@@ -339,6 +426,8 @@
    After saving, fire_event "homeautomations_profiles" so devices pull. */
 var STORAGE_KEY = "homeautomations_profiles";
 var LS_URL = "ha_profiles_editor_url", LS_TOKEN = "ha_profiles_editor_token";
+var LS_OAUTH = "ha_profiles_editor_oauth";       // {haUrl, refreshToken, clientId}
+var SS_OAUTH_PENDING = "ha_profiles_editor_oauth_pending";
 
 var BOOLS = [
   // [key, label, help, default, containerId]
@@ -371,7 +460,13 @@ var root = null;        // working copy (local edits)
 var loadedRoot = null;  // as last read from / written to HA
 var selectedId = null;
 var draftButtons = [];  // buttons of the profile in the form (unknown fields preserved)
+var draftGroups = [];
+var selectedButton = -1;
+var layoutColsVal = 5;  // column layout being edited on the canvas
+var groupsJsonTouched = false;
 var dirty = false, formTouched = false, rawTouched = false, busy = false;
+var authMode = "";      // "oauth" | "token"
+var oauthRefreshTimer = null;
 
 /* ---------- small helpers ---------- */
 function $(id){ return document.getElementById(id); }
@@ -464,12 +559,16 @@ function rejectAllPending(msg){
   });
   pending = {};
 }
-function connect(){
+function connect(tokenOverride, mode){
   if (connecting) return Promise.reject(new Error("Already connecting…"));
-  var url, token = $("haToken").value.trim();
+  var url, token = (tokenOverride != null ? String(tokenOverride)
+    : $("haToken").value).trim();
+  authMode = mode || (tokenOverride != null ? authMode : "token");
   try { url = wsUrlFrom($("haUrl").value); }
   catch(e){ showMsg(e.message,"err"); return Promise.reject(e); }
-  if (!token){ showMsg("Paste a long-lived access token first.","err");
+  if (!token){ showMsg(authMode === "oauth"
+      ? "Login did not return a token. Try Log in again."
+      : "Paste a long-lived access token first.","err");
     return Promise.reject(new Error("No token")); }
   disconnect(true);
   connecting = true; setStatus("Connecting to " + url + " …","busy"); showMsg("");
@@ -498,10 +597,15 @@ function connect(){
         clearTimeout(authTimer); $("connectBtn").disabled = false;
         $("disconnectBtn").classList.remove("hidden");
         setStatus("Connected" + (m.ha_version ? " · Home Assistant " + m.ha_version : ""),"ok");
-        saveCreds(); resolve();
+        if (authMode === "token") saveCreds();
+        updateAuthUi();
+        resolve();
       } else if (m.type === "auth_invalid"){
-        fail(new Error("Home Assistant rejected the token. Create a fresh long-lived token " +
-          "(Profile → Security) for the same user as the app, and paste the whole thing."));
+        fail(new Error(authMode === "oauth"
+          ? "Home Assistant rejected the login session. Press Log in to sign in again " +
+            "(as the same user as the app)."
+          : "Home Assistant rejected the token. Create a fresh long-lived token " +
+            "(Profile → Security) for the same user as the app, and paste the whole thing."));
       } else if (m.type === "result" && pending[m.id]){
         var p = pending[m.id]; delete pending[m.id]; clearTimeout(p.timer);
         if (m.success) p.resolve(m.result);
@@ -529,6 +633,18 @@ function disconnect(silent){
     rejectAllPending("Disconnected."); try { s.close(); } catch(e){} }
   $("disconnectBtn").classList.add("hidden");
   if (!silent) setStatus("Not connected");
+  updateAuthUi();
+}
+function updateAuthUi(){
+  var oauth = loadOAuth();
+  $("logoutBtn").classList.toggle("hidden", !oauth);
+  $("authInfo").textContent = oauth
+    ? (connected && authMode === "oauth"
+        ? "Logged in — this browser reconnects automatically."
+        : "Login saved on this computer — reconnects automatically.")
+    : "";
+  $("loginBtn").textContent = oauth
+    ? "Log in again / switch user" : "Log in with Home Assistant";
 }
 function sendCmd(type, fields){
   return new Promise(function(resolve, reject){
@@ -568,6 +684,235 @@ function loadCreds(){
     if (url) $("haUrl").value = url;
     if (token) $("haToken").value = token;
   } catch(e){}
+}
+
+
+/* ---------- Home Assistant login (OAuth2 / IndieAuth) ----------
+   client_id is this editor's own URL; redirect_uri is the same page,
+   so HA accepts it (same host/port) with no registration. PKCE S256.
+   The refresh token is stored in this browser only; access tokens
+   are refreshed automatically. No key to paste, ever. */
+function haBaseUrl(input){
+  var u = String(input || "").trim();
+  if (!u) throw new Error("Enter the Home Assistant URL first.");
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = "https://" + u;
+  u = u.replace(/\/+$/,"").replace(/\/api\/websocket$/i,"").replace(/\/api$/i,"");
+  if (!/^https?:\/\//i.test(u))
+    throw new Error("URL must start with https:// (or http:// on your LAN).");
+  return u;
+}
+function editorClientId(){
+  // e.g. https://yossitb-dev.github.io/home-automations-app/
+  return location.origin + location.pathname;
+}
+function randomToken(bytes){
+  var b = new Uint8Array(bytes || 32);
+  crypto.getRandomValues(b);
+  return Array.from(b, function(x){
+    return x.toString(16).padStart(2,"0"); }).join("");
+}
+function b64url(buf){
+  var bin = "", bytes = new Uint8Array(buf);
+  for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function pkceChallenge(verifier){
+  if (!crypto.subtle) return Promise.resolve(null);
+  return crypto.subtle.digest("SHA-256",
+      new TextEncoder().encode(verifier)).then(b64url);
+}
+function loadOAuth(){
+  try {
+    var raw = localStorage.getItem(LS_OAUTH);
+    if (!raw) return null;
+    var o = JSON.parse(raw);
+    return (o && o.haUrl && o.refreshToken) ? o : null;
+  } catch(e){ return null; }
+}
+function saveOAuth(o){
+  try {
+    if (o) localStorage.setItem(LS_OAUTH, JSON.stringify(o));
+    else localStorage.removeItem(LS_OAUTH);
+  } catch(e){}
+  updateAuthUi();
+}
+function startLogin(){
+  if (dirty && !confirm("You have unsaved profile changes. " +
+      "Logging in will leave this page and lose them. Continue?"))
+    return;
+  var base;
+  try { base = haBaseUrl($("haUrl").value); }
+  catch(e){ showMsg(e.message,"err"); return; }
+  if (location.protocol === "https:" && /^http:\/\//i.test(base)){
+    showMsg("This editor page is https, so the browser will block it from talking " +
+      "to a plain-http LAN address (" + base + "). Use your https tunnel address " +
+      "here instead — it works from home too, and you only log in once.","err");
+    return;
+  }
+  var clientId = editorClientId();
+  var state = randomToken(16);
+  var verifier = randomToken(32);
+  pkceChallenge(verifier).then(function(challenge){
+    try {
+      sessionStorage.setItem(SS_OAUTH_PENDING, JSON.stringify({
+        haUrl: base, clientId: clientId, state: state,
+        verifier: challenge ? verifier : "" }));
+      localStorage.setItem(LS_URL, base);
+    } catch(e){}
+    var q = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: clientId,
+      state: state
+    });
+    if (challenge){
+      q.set("code_challenge", challenge);
+      q.set("code_challenge_method", "S256");
+    }
+    showMsg("Taking you to Home Assistant to log in…","warn");
+    location.href = base + "/auth/authorize?" + q.toString();
+  }).catch(function(e){ showMsg("Could not start login: " + e.message,"err"); });
+}
+function tokenRequest(base, fields){
+  var body = new URLSearchParams(fields);
+  return fetch(base + "/auth/token", {
+    method: "POST",
+    headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: body.toString()
+  }).then(function(r){
+    return r.text().then(function(t){
+      var j = null; try { j = JSON.parse(t); } catch(e){}
+      if (!r.ok)
+        throw new Error("Home Assistant login failed (" + r.status + ")" +
+          (j && (j.error_description || j.error)
+            ? ": " + (j.error_description || j.error) : "") +
+          ". Press Log in to try again.");
+      if (!j || !j.access_token)
+        throw new Error("Home Assistant login returned no access token.");
+      return j;
+    });
+  }, function(){
+    throw new Error("Could not reach Home Assistant at " + base +
+      " to finish login. Check the URL, and use the https tunnel address " +
+      "from this https editor page.");
+  });
+}
+function scheduleOAuthRefresh(expiresInSec){
+  if (oauthRefreshTimer) clearTimeout(oauthRefreshTimer);
+  var ms = Math.max(30000, ((Number(expiresInSec) || 1800) - 120) * 1000);
+  oauthRefreshTimer = setTimeout(function(){
+    refreshOAuth().then(function(access){
+      if (access && connected){
+        // Reconnect quietly with the fresh access token.
+        disconnect(true);
+        return connect(access, "oauth").then(function(){
+          if (!dirty) reload(true); // never discard unsaved edits
+        });
+      }
+    }).catch(function(){ /* next manual action will surface it */ });
+  }, ms);
+}
+function refreshOAuth(){
+  var o = loadOAuth();
+  if (!o) return Promise.resolve(null);
+  return tokenRequest(o.haUrl, {
+    grant_type: "refresh_token",
+    refresh_token: o.refreshToken,
+    client_id: o.clientId || editorClientId()
+  }).then(function(j){
+    if (j.refresh_token && j.refresh_token !== o.refreshToken){
+      o.refreshToken = j.refresh_token; saveOAuth(o);
+    }
+    scheduleOAuthRefresh(j.expires_in);
+    return j.access_token;
+  }, function(e){
+    // Refresh token dead (revoked / 90 days unused): forget it so
+    // the UI asks for a fresh login instead of looping.
+    if (/400|401|403|invalid/.test(e.message)) saveOAuth(null);
+    throw e;
+  });
+}
+/* Returns a promise resolving true if it handled an OAuth callback. */
+function handleOAuthCallback(){
+  var params = new URLSearchParams(location.search);
+  var code = params.get("code"), state = params.get("state");
+  if (!code) return Promise.resolve(false);
+  var pending = null;
+  try { pending = JSON.parse(sessionStorage.getItem(SS_OAUTH_PENDING) || "null"); }
+  catch(e){}
+  try { sessionStorage.removeItem(SS_OAUTH_PENDING); } catch(e){}
+  // Clean the code out of the address bar/history either way.
+  history.replaceState(null, "", location.pathname);
+  if (!pending || !pending.haUrl){
+    showMsg("Login came back without its saved details (different tab?). " +
+      "Press Log in to try again.","err");
+    return Promise.resolve(true);
+  }
+  if (state !== pending.state){
+    showMsg("Login state did not match — for safety it was not completed. " +
+      "Press Log in to try again.","err");
+    return Promise.resolve(true);
+  }
+  $("haUrl").value = pending.haUrl;
+  setStatus("Finishing login…","busy");
+  var fields = {
+    grant_type: "authorization_code",
+    code: code,
+    client_id: pending.clientId
+  };
+  if (pending.verifier) fields.code_verifier = pending.verifier;
+  return tokenRequest(pending.haUrl, fields).then(function(j){
+    if (!j.refresh_token)
+      throw new Error("Home Assistant did not return a refresh token, " +
+        "so this browser cannot stay logged in.");
+    saveOAuth({haUrl: pending.haUrl, refreshToken: j.refresh_token,
+               clientId: pending.clientId});
+    scheduleOAuthRefresh(j.expires_in);
+    showMsg("Logged in. This browser will reconnect automatically next time.","ok");
+    return connect(j.access_token, "oauth")
+      .then(function(){ reload(true); return true; });
+  }).catch(function(e){
+    setStatus("Not connected","err");
+    showMsg(e.message,"err");
+    return true;
+  });
+}
+function autoReconnect(){
+  var o = loadOAuth();
+  if (o){
+    $("haUrl").value = o.haUrl;
+    updateAuthUi();
+    setStatus("Reconnecting with your saved login…","busy");
+    refreshOAuth().then(function(access){
+      return connect(access, "oauth");
+    }).then(function(){ reload(true); })
+      .catch(function(e){
+        setStatus("Not connected","err");
+        showMsg("Saved login could not reconnect (" + e.message +
+          "). Press Log in to sign in again.","warn");
+        updateAuthUi();
+      });
+    return;
+  }
+  if ($("haToken").value.trim()){
+    connect().then(function(){ reload(true); }).catch(function(){});
+  }
+  updateAuthUi();
+}
+function logout(){
+  var o = loadOAuth();
+  disconnect(false);
+  saveOAuth(null);
+  if (oauthRefreshTimer) clearTimeout(oauthRefreshTimer);
+  if (o){
+    // Best effort revoke; local forget happens regardless.
+    fetch(o.haUrl + "/auth/revoke", {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body: new URLSearchParams({token: o.refreshToken}).toString()
+    }).catch(function(){});
+  }
+  showMsg("Logged out and forgotten on this computer.","ok");
+  updateAuthUi();
 }
 
 /* ---------- root handling ---------- */
@@ -629,6 +974,14 @@ function renderList(){
           ? "Claimed by " + esc(who) + " · last seen " +
             '<span title="' + esc(absTime(p.lastSeen)) + '">' + esc(relTime(p.lastSeen)) + "</span>"
           : "Not claimed by any device") + '</div>' +
+      (p.device && (p.device.model || p.device.screenWidthDp)
+        ? '<div class="meta">' + esc(p.device.model || "Device") +
+          (p.device.screenWidthDp
+            ? " · " + esc(p.device.screenWidthDp) + "×" +
+              esc(p.device.screenHeightDp) + " dp" : "") +
+          (p.device.columns ? " · " + esc(p.device.columns) + " cols" : "") +
+          "</div>"
+        : "") +
       '<div class="meta">Updated <span title="' + esc(absTime(p.updatedAt)) + '">' +
         esc(relTime(p.updatedAt)) + "</span></div>" +
       '<div class="acts">' +
@@ -723,8 +1076,20 @@ function fillForm(p){
   var rad = clampInt(s.radius, 0, 36, 24);
   $("f_radius").value = rad; $("f_radiusRange").value = rad;
   draftButtons = clone(Array.isArray(s.buttons) ? s.buttons : []);
+  draftGroups = clone(Array.isArray(s.groups) ? s.groups : []);
+  selectedButton = -1;
+  groupsJsonTouched = false;
+  // Default the canvas to the claimed device's real column count;
+  // fall back to the profile's column setting, then tablet 5.
+  var dev = (p.device && typeof p.device === "object") ? p.device : null;
+  if (dev && Number(dev.columns) >= 2 && Number(dev.columns) <= 8)
+    layoutColsVal = Number(dev.columns);
+  else if (clampInt(s.columns, 0, 7, 0) > 0)
+    layoutColsVal = clampInt(s.columns, 0, 7, 0) + 1;
+  else layoutColsVal = 5;
+  $("layoutCols").value = String(layoutColsVal);
   renderButtons();
-  $("f_groups").value = JSON.stringify(Array.isArray(s.groups) ? s.groups : [], null, 2);
+  renderGroups();
   $("groupsError").textContent = "";
   $("f_raw").value = JSON.stringify(s, null, 2);
   $("rawError").textContent = "";
@@ -735,70 +1100,567 @@ function clampInt(v, lo, hi, dflt){
   if (!isFinite(v)) return dflt;
   return Math.max(lo, Math.min(hi, v));
 }
-function renderButtons(){
-  var box = $("buttonList");
-  if (!draftButtons.length){
-    box.innerHTML = '<div class="empty" style="padding:14px">No buttons in this profile yet.</div>';
+/* ---------- visual layout editor ----------
+   Same model as the app (v2.15 freeform grid): per-button
+   layout{"<cols>":{col,row}} with row in half-row units,
+   spanW columns, spanH2 half-rows (1=slim 0.5 .. 12=6 tall).
+   Gaps stay; dropping/growing onto tiles pushes them down. */
+var MAX_SPAN_H_HALF = 12;
+function spanWOf(b, cols){
+  return Math.max(1, Math.min(Math.max(1, cols),
+    Math.round(Number(b && b.spanW) || 1)));
+}
+function spanHHalfOf(b){
+  if (!b) return 2;
+  if (b.spanH2 !== undefined)
+    return Math.max(1, Math.min(MAX_SPAN_H_HALF,
+      Math.round(Number(b.spanH2) || 2)));
+  return Math.max(1, Math.min(2, Math.round(Number(b.spanH) || 1))) * 2;
+}
+function putSpans(b, w, half){
+  b.spanW = w; b.spanH2 = half; b.spanH = half / 2;
+}
+function spanLabel(w, half){
+  return w + "×" + (half % 2 === 0 ? String(half/2)
+    : Math.floor(half/2) + ".5");
+}
+function layoutPos(b, cols){
+  var p = b && b.layout && b.layout[String(cols)];
+  if (!p || p.col === undefined || p.row === undefined) return null;
+  return [Math.round(Number(p.col) || 0), Math.round(Number(p.row) || 0)];
+}
+function putLayoutPos(b, cols, col, row){
+  if (!b.layout || typeof b.layout !== "object") b.layout = {};
+  b.layout[String(cols)] = {col: col, row: row};
+  b.gridCol = col; b.gridRow = row;
+}
+function rectsOverlap(c1,r1,w1,h1,c2,r2,w2,h2){
+  return c1 < c2+w2 && c2 < c1+w1 && r1 < r2+h2 && r2 < r1+h1;
+}
+function firstFreeCell(cols, w, h, occupied){
+  for (var row = 0; row < 400; row++)
+    for (var col = 0; col + w <= cols; col++){
+      var free = true;
+      for (var i = 0; i < occupied.length; i++){
+        var o = occupied[i];
+        if (rectsOverlap(col,row,w,h,o[0],o[1],o[2],o[3])){ free = false; break; }
+      }
+      if (free) return [col,row];
+    }
+  return [0,400];
+}
+function visibleButtons(){
+  return draftButtons.filter(function(b){
+    return b && typeof b === "object" && b.visible !== false;
+  });
+}
+/* Ensure every visible button has a valid non-overlapping position
+   for cols, mirroring the app: no positions at all -> shelf-pack
+   migration; otherwise keep valid ones, relocate clashes/new. */
+function ensureLayout(cols){
+  var vis = visibleButtons();
+  if (!vis.length) return false;
+  var anyPos = vis.some(function(b){ return layoutPos(b, cols); });
+  var changed = false, occupied = [];
+  if (!anyPos){
+    var col = 0, row = 0, rowH = 0;
+    vis.forEach(function(b){
+      var w = spanWOf(b, cols), h = spanHHalfOf(b);
+      if (col + w > cols){ col = 0; row += rowH; rowH = 0; }
+      putLayoutPos(b, cols, col, row);
+      occupied.push([col,row,w,h]);
+      col += w; rowH = Math.max(rowH, h); changed = true;
+    });
+  } else {
+    var unplaced = [];
+    vis.forEach(function(b){
+      var w = spanWOf(b, cols), h = spanHHalfOf(b), p = layoutPos(b, cols);
+      if (!p){ unplaced.push(b); return; }
+      var c = Math.max(0, Math.min(cols - w, p[0]));
+      var r = Math.max(0, Math.min(400, p[1]));
+      var clash = occupied.some(function(o){
+        return rectsOverlap(c,r,w,h,o[0],o[1],o[2],o[3]); });
+      if (clash){ unplaced.push(b); return; }
+      if (c !== p[0] || r !== p[1]){ putLayoutPos(b, cols, c, r); changed = true; }
+      occupied.push([c,r,w,h]);
+    });
+    unplaced.forEach(function(b){
+      var w = spanWOf(b, cols), h = spanHHalfOf(b);
+      var cell = firstFreeCell(cols, w, h, occupied);
+      putLayoutPos(b, cols, cell[0], cell[1]);
+      occupied.push([cell[0],cell[1],w,h]); changed = true;
+    });
+  }
+  return changed;
+}
+/* Anchor keeps its target; overlapped tiles push straight down. */
+function resolvePushDown(cols, anchorIdx, posMap){
+  var out = {};
+  Object.keys(posMap).forEach(function(k){ out[k] = posMap[k].slice(); });
+  if (!(anchorIdx in out)) return out;
+  var placed = [anchorIdx];
+  var rest = Object.keys(out).map(Number)
+    .filter(function(i){ return i !== anchorIdx; })
+    .sort(function(a,b){
+      return out[a][1] !== out[b][1] ? out[a][1]-out[b][1]
+                                     : out[a][0]-out[b][0]; });
+  rest.forEach(function(i){
+    var b = draftButtons[i], w = spanWOf(b, cols), h = spanHHalfOf(b);
+    var p = out[i];
+    p[0] = Math.max(0, Math.min(cols - w, p[0]));
+    p[1] = Math.max(0, p[1]);
+    for (var guard = 0; guard < 200; guard++){
+      var pushTo = -1;
+      placed.forEach(function(j){
+        var q = draftButtons[j], qp = out[j];
+        if (rectsOverlap(p[0],p[1],w,h,qp[0],qp[1],
+              spanWOf(q,cols),spanHHalfOf(q)))
+          pushTo = Math.max(pushTo, qp[1] + spanHHalfOf(q));
+      });
+      if (pushTo < 0) break;
+      p[1] = pushTo;
+    }
+    placed.push(i);
+  });
+  return out;
+}
+function currentPosMap(cols){
+  var map = {};
+  draftButtons.forEach(function(b, i){
+    if (!b || b.visible === false) return;
+    var p = layoutPos(b, cols);
+    if (p) map[i] = p;
+  });
+  return map;
+}
+function applyPosMap(cols, map){
+  Object.keys(map).forEach(function(k){
+    putLayoutPos(draftButtons[Number(k)], cols, map[k][0], map[k][1]);
+  });
+}
+function validateLayout(){
+  var colsSeen = {};
+  draftButtons.forEach(function(b){
+    if (b && b.layout && typeof b.layout === "object")
+      Object.keys(b.layout).forEach(function(k){ colsSeen[k] = 1; });
+  });
+  colsSeen[String(layoutColsVal)] = 1;
+  var problems = [];
+  Object.keys(colsSeen).forEach(function(k){
+    var cols = Number(k);
+    if (!(cols >= 2 && cols <= 8)) return;
+    var placed = [];
+    draftButtons.forEach(function(b, i){
+      if (!b || b.visible === false) return;
+      var p = layoutPos(b, cols);
+      if (!p) return; // app assigns first-free on the device
+      var w = spanWOf(b, cols), h = spanHHalfOf(b);
+      if (p[0] < 0 || p[1] < 0 || p[0] + w > cols)
+        problems.push('"' + (b.label||("#"+(i+1))) + '" is outside the ' +
+          cols + "-column grid");
+      placed.forEach(function(q){
+        if (rectsOverlap(p[0],p[1],w,h,q[0],q[1],q[2],q[3]))
+          problems.push('"' + (b.label||("#"+(i+1))) + '" overlaps "' +
+            q[4] + '" in the ' + cols + "-column layout");
+      });
+      placed.push([p[0],p[1],w,h,b.label||("#"+(i+1))]);
+    });
+  });
+  return problems;
+}
+function defaultGlyph(b){
+  if (b.icon) return b.icon;
+  var byType = {thermostat:"🌡", ring:"🔔", fridge:"🧊", garage:"🚗",
+    vacuum:"🤖", web:"♪", intercom:"☎", group:"💡", all:"💡", entity:"💡"};
+  return byType[b.type] || "▦";
+}
+function tileSub(b){
+  if (b.type === "group") return "Group: " + (b.group || "—");
+  if (b.type === "web") return b.url || "Web tile";
+  if (b.entity) return b.entity;
+  return b.type || "entity";
+}
+function deviceOfProfile(){
+  var p = profiles()[selectedId];
+  return (p && p.device && typeof p.device === "object") ? p.device : null;
+}
+function renderDeviceInfo(){
+  var d = deviceOfProfile(), p = profiles()[selectedId];
+  var el = $("deviceInfo");
+  if (!p){ el.textContent = ""; return; }
+  if (!d){
+    el.innerHTML = "Device size not reported yet — update the app on the " +
+      "device (v2.33+) and open it once; the canvas will then match its " +
+      "real screen. Showing " + layoutColsVal + " columns meanwhile.";
     return;
   }
-  box.innerHTML = draftButtons.map(function(b, i){
-    b = (b && typeof b === "object") ? b : {};
-    var extra = [];
-    ["icon","url","color","spanW","spanH2","layout"].forEach(function(k){
-      if (b[k] !== undefined && b[k] !== "" && b[k] !== null)
-        extra.push(k + "=" + (typeof b[k] === "object" ? JSON.stringify(b[k]) : b[k]));
-    });
-    return '<div class="btnrow" data-i="' + i + '">' +
-      '<div class="grid">' +
-        '<label><span><span class="idx">#' + (i+1) + '</span> Label</span>' +
-          '<input type="text" data-k="label" value="' + esc(b.label || "") + '"></label>' +
-        '<label><span>Type</span>' +
-          '<input type="text" data-k="type" list="buttonTypes" value="' + esc(b.type || "entity") + '"></label>' +
-        '<label><span>Entity</span>' +
-          '<input type="text" data-k="entity" value="' + esc(b.entity || "") +
-          '" placeholder="light.kitchen" spellcheck="false"></label>' +
-        '<label><span>Action</span>' +
-          '<input type="text" data-k="action" value="' + esc(b.action || "toggle") + '"></label>' +
-      '</div>' +
-      '<div class="foot">' +
-        '<label><input type="checkbox" data-k="visible"' +
-          (b.visible === false ? "" : " checked") + '> Visible</label>' +
-        '<label><input type="checkbox" data-k="confirm"' +
-          (b.confirm ? " checked" : "") + '> Confirm before switching</label>' +
-        (extra.length ? '<span class="extra">' + esc(extra.join(" · ")) + '</span>' : "") +
-        '<span style="flex:1"></span>' +
-        '<button type="button" class="small" data-move="-1"' + (i===0?" disabled":"") + '>↑</button>' +
-        '<button type="button" class="small" data-move="1"' +
-          (i===draftButtons.length-1?" disabled":"") + '>↓</button>' +
-        '<button type="button" class="small danger" data-del="1">Delete</button>' +
-      '</div></div>';
-  }).join("");
-  Array.prototype.forEach.call(box.querySelectorAll(".btnrow"), function(row){
-    var i = Number(row.getAttribute("data-i"));
-    Array.prototype.forEach.call(row.querySelectorAll("input[data-k]"), function(inp){
-      inp.addEventListener("input", function(){
-        var k = inp.getAttribute("data-k");
-        if (!draftButtons[i] || typeof draftButtons[i] !== "object") draftButtons[i] = {};
-        draftButtons[i][k] = inp.type === "checkbox" ? inp.checked : inp.value;
+  var bits = [];
+  if (d.model) bits.push("<b>" + esc(d.model) + "</b>");
+  if (d.screenWidthDp && d.screenHeightDp)
+    bits.push(esc(d.screenWidthDp) + "×" + esc(d.screenHeightDp) + " dp");
+  if (d.orientation) bits.push(esc(d.orientation));
+  if (d.density) bits.push("density " + esc(d.density));
+  if (d.columns) bits.push("dashboard uses <b>" + esc(d.columns) +
+    " columns</b>");
+  if (d.appVersionName || d.appVersion)
+    bits.push("app v" + esc(d.appVersionName || d.appVersion));
+  el.innerHTML = "Claimed device: " + bits.join(" · ") +
+    (d.columns && Number(d.columns) !== layoutColsVal
+      ? "<br>You are editing the " + layoutColsVal +
+        "-column layout (independent from the device's current one)."
+      : "");
+}
+function canvasMetrics(){
+  var wrap = $("canvasWrap");
+  var avail = Math.max(300, (wrap ? wrap.clientWidth : 800) - 28);
+  var d = deviceOfProfile();
+  var cols = layoutColsVal;
+  var width = avail;
+  // Preserve the device's aspect when editing its own column count:
+  // scale its dp width to fit, cap height sensibly, scroll if tall.
+  var cellW = width / cols;
+  var halfH = cellW / 2; // square 1x1 like the app (row unit = cell width)
+  if (d && d.screenWidthDp && Number(d.columns) === cols){
+    var scale = Math.min(1, avail / Math.max(1, Number(d.screenWidthDp) - 28));
+    width = Math.max(300, (Number(d.screenWidthDp) - 28) * scale);
+    cellW = width / cols;
+    var pitchDp = (Number(d.screenWidthDp) - 28) / cols;
+    var cardHDp = Math.max(132, Math.min(172, pitchDp - 10));
+    halfH = ((cardHDp + 10) / 2) * scale;
+  }
+  return {width: width, cellW: cellW, halfH: halfH, cols: cols};
+}
+function renderCanvas(previewMap){
+  var canvas = $("layoutCanvas");
+  if (!canvas) return;
+  ensureLayout(layoutColsVal);
+  var m = canvasMetrics();
+  var posMap = previewMap || currentPosMap(layoutColsVal);
+  var maxBottom = 4;
+  Object.keys(posMap).forEach(function(k){
+    var b = draftButtons[Number(k)];
+    maxBottom = Math.max(maxBottom, posMap[k][1] + spanHHalfOf(b));
+  });
+  var rows = maxBottom + 2; // drop space below, like app edit mode
+  canvas.style.width = m.width + "px";
+  canvas.style.height = (rows * m.halfH) + "px";
+  var html = "";
+  for (var r = 0; r < rows; r++)
+    for (var c = 0; c < m.cols; c++)
+      html += '<div class="cell" style="left:' + (c*m.cellW+5) + 'px;top:' +
+        (r*m.halfH+5) + 'px;width:' + (m.cellW-10) + 'px;height:' +
+        (m.halfH-10) + 'px"></div>';
+  draftButtons.forEach(function(b, i){
+    if (!b || b.visible === false || !posMap[i]) return;
+    var w = spanWOf(b, m.cols), h = spanHHalfOf(b);
+    var x = posMap[i][0]*m.cellW, y = posMap[i][1]*m.halfH;
+    var tw = w*m.cellW - 10, th = h*m.halfH - 10;
+    var color = "";
+    if (b.color !== undefined && Number(b.color)){
+      var u = Number(b.color) >>> 0;
+      color = ' style="border-color:#' +
+        ("000000" + (u & 0xFFFFFF).toString(16)).slice(-6) + '"';
+    }
+    html += '<div class="tile' + (h === 1 ? " slim" : "") +
+      (i === selectedButton ? " selected" : "") + '" data-i="' + i +
+      '" style="left:' + (x+5) + 'px;top:' + (y+5) + 'px;width:' + tw +
+      'px;height:' + th + 'px"' + color + '>' +
+      '<div class="glyph">' + esc(defaultGlyph(b)) + '</div>' +
+      '<div><div class="tlabel">' + esc(b.label || "Button") + '</div>' +
+      '<div class="tsub">' + esc(tileSub(b)) + '</div></div>' +
+      '<span class="tspan">' + esc(spanLabel(w,h)) + '</span>' +
+      (i === selectedButton
+        ? '<div class="handle right" data-h="right"></div>' +
+          '<div class="handle bottom" data-h="bottom"></div>' +
+          '<div class="handle corner" data-h="corner"></div>'
+        : "") +
+      '</div>';
+  });
+  if (!visibleButtons().length)
+    html += '<div class="empty" style="position:relative">No visible buttons. ' +
+      'Add one, or show a hidden button below.</div>';
+  canvas.innerHTML = html;
+  Array.prototype.forEach.call(canvas.querySelectorAll(".tile"),
+    function(el){ attachTileDrag(el, m); });
+  renderHiddenList();
+  renderDeviceInfo();
+}
+function renderHiddenList(){
+  var box = $("hiddenList");
+  var hidden = [];
+  draftButtons.forEach(function(b, i){
+    if (b && b.visible === false) hidden.push(i);
+  });
+  if (!hidden.length){ box.innerHTML = ""; return; }
+  box.innerHTML = '<span class="hint" style="align-self:center">Hidden:</span>' +
+    hidden.map(function(i){
+      return '<span class="hidden-chip">' + esc(draftButtons[i].label || "Button") +
+        ' <button type="button" class="small" data-show="' + i + '">Show</button>' +
+        ' <button type="button" class="small" data-sel="' + i + '">Edit</button></span>';
+    }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll("button"), function(btn){
+    btn.addEventListener("click", function(){
+      var i = Number(btn.getAttribute("data-show") ||
+                     btn.getAttribute("data-sel"));
+      if (btn.hasAttribute("data-show")){
+        draftButtons[i].visible = true;
+        // Land in first free cell for this layout.
+        var occ = [];
+        var map = currentPosMap(layoutColsVal);
+        Object.keys(map).forEach(function(k){
+          if (Number(k) !== i)
+            occ.push([map[k][0], map[k][1],
+              spanWOf(draftButtons[Number(k)], layoutColsVal),
+              spanHHalfOf(draftButtons[Number(k)])]);
+        });
+        var cell = firstFreeCell(layoutColsVal,
+          spanWOf(draftButtons[i], layoutColsVal),
+          spanHHalfOf(draftButtons[i]), occ);
+        putLayoutPos(draftButtons[i], layoutColsVal, cell[0], cell[1]);
+        selectedButton = i;
         markFormTouched();
-      });
-    });
-    Array.prototype.forEach.call(row.querySelectorAll("button"), function(btn){
-      btn.addEventListener("click", function(){
-        if (btn.hasAttribute("data-del")){
-          var lbl = (draftButtons[i] && draftButtons[i].label) || "this button";
-          if (!confirm('Delete button "' + lbl + '" from this profile?')) return;
-          draftButtons.splice(i,1);
-        } else {
-          var j = i + Number(btn.getAttribute("data-move"));
-          if (j < 0 || j >= draftButtons.length) return;
-          var t = draftButtons[i]; draftButtons[i] = draftButtons[j]; draftButtons[j] = t;
-        }
-        markFormTouched(); renderButtons();
-      });
+      } else selectedButton = i;
+      renderCanvas(); renderSelectedPanel();
     });
   });
 }
+function attachTileDrag(el, m){
+  el.addEventListener("pointerdown", function(ev){
+    var i = Number(el.getAttribute("data-i"));
+    var handle = ev.target.closest ? ev.target.closest(".handle") : null;
+    var mode = handle ? handle.getAttribute("data-h") : "move";
+    ev.preventDefault();
+    if (selectedButton !== i){
+      selectedButton = i;
+      renderCanvas(); renderSelectedPanel();
+    }
+    startTileDrag(i, mode, ev.clientX, ev.clientY, m);
+  });
+}
+function startTileDrag(i, mode, startX, startY, m){
+  var b = draftButtons[i];
+  if (!b) return;
+  var origPos = (layoutPos(b, layoutColsVal) || [0,0]).slice();
+  var origW = spanWOf(b, layoutColsVal), origH = spanHHalfOf(b);
+  var baseMap = currentPosMap(layoutColsVal);
+  var moved = false;
+  function markDragging(){
+    var t = $("layoutCanvas").querySelector('.tile[data-i="' + i + '"]');
+    if (t) t.classList.add("dragging");
+  }
+  function targetPos(x, y){
+    return [
+      Math.max(0, Math.min(layoutColsVal - origW,
+        origPos[0] + Math.round((x - startX) / m.cellW))),
+      Math.max(0, origPos[1] + Math.round((y - startY) / m.halfH))
+    ];
+  }
+  function onMove(e2){
+    var dx = e2.clientX - startX, dy = e2.clientY - startY;
+    if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+    if (!moved) return;
+    if (mode === "move"){
+      var map = clone(baseMap);
+      map[i] = targetPos(e2.clientX, e2.clientY);
+      renderCanvas(resolvePushDown(layoutColsVal, i, map));
+    } else {
+      var w = origW, h = origH;
+      if (mode === "right" || mode === "corner")
+        w = Math.max(1, Math.min(layoutColsVal - origPos[0],
+          origW + Math.round(dx / m.cellW)));
+      if (mode === "bottom" || mode === "corner")
+        h = Math.max(1, Math.min(MAX_SPAN_H_HALF,
+          origH + Math.round(dy / m.halfH)));
+      putSpans(b, w, h);
+      renderCanvas(resolvePushDown(layoutColsVal, i, clone(baseMap)));
+      renderSelectedPanel(true);
+    }
+    markDragging();
+  }
+  function onUp(e2){
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onUp);
+    if (!moved){ renderCanvas(); return; }
+    if (mode === "move"){
+      var map = clone(baseMap);
+      map[i] = targetPos(e2.clientX, e2.clientY);
+      applyPosMap(layoutColsVal, resolvePushDown(layoutColsVal, i, map));
+    } else {
+      applyPosMap(layoutColsVal,
+        resolvePushDown(layoutColsVal, i, clone(baseMap)));
+    }
+    markFormTouched();
+    renderCanvas(); renderSelectedPanel();
+  }
+  // Window listeners: renderCanvas replaces tile elements during
+  // the drag preview, so element capture/listeners would be lost.
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onUp);
+}
+function renderSelectedPanel(keepFocus){
+  var box = $("selectedPanel");
+  var b = draftButtons[selectedButton];
+  if (!b){
+    box.innerHTML = '<span class="hint">Click a tile to edit its label, type, ' +
+      'entity, size and visibility.</span>';
+    return;
+  }
+  var activeId = keepFocus && document.activeElement
+    ? document.activeElement.id : null;
+  var w = spanWOf(b, layoutColsVal), h = spanHHalfOf(b);
+  var groupOpts = draftGroups.map(function(g){
+    return '<option value="' + esc(g.name || "") + '"' +
+      (b.group === g.name ? " selected" : "") + '>' +
+      esc(g.name || "") + '</option>';
+  }).join("");
+  box.innerHTML =
+    '<div class="toolbar"><b>Selected: ' + esc(b.label || "Button") + '</b>' +
+    '<span class="badge">' + esc(spanLabel(w,h)) + '</span>' +
+    '<span class="spacer"></span>' +
+    '<button type="button" class="small" id="selDup">Duplicate</button>' +
+    '<button type="button" class="small danger" id="selDelete">Delete button</button></div>' +
+    '<div class="row">' +
+    '<label class="field"><span>Label</span><input type="text" id="sel_label" value="' +
+      esc(b.label || "") + '"></label>' +
+    '<label class="field narrow"><span>Type</span><input type="text" id="sel_type" list="buttonTypes" value="' +
+      esc(b.type || "entity") + '"></label>' +
+    '<label class="field narrow"><span>Action</span><select id="sel_action">' +
+      ["toggle","on","off"].map(function(a){
+        return '<option' + (b.action === a ? " selected" : "") + '>' + a + '</option>';
+      }).join("") + '</select></label>' +
+    '<label class="field narrow"><span>Icon</span><input type="text" id="sel_icon" value="' +
+      esc(b.icon || "") + '" placeholder="💡"></label>' +
+    '</div><div class="row">' +
+    '<label class="field"><span>Entity</span><input type="text" id="sel_entity" value="' +
+      esc(b.entity || "") + '" placeholder="light.kitchen" spellcheck="false"></label>' +
+    '<label class="field"><span>Group (type = group)</span><select id="sel_group">' +
+      '<option value="">—</option>' + groupOpts + '</select></label>' +
+    '<label class="field"><span>Web tile URL (type = web)</span><input type="text" id="sel_url" value="' +
+      esc(b.url || "") + '" placeholder="https://zingmusic.app/home" spellcheck="false"></label>' +
+    '</div>' +
+    '<div class="row" style="align-items:center">' +
+    '<label class="check" style="flex:0 1 220px"><input type="checkbox" id="sel_visible"' +
+      (b.visible === false ? "" : " checked") +
+      '><span><span class="t">Visible on dashboard</span></span></label>' +
+    '<label class="check" style="flex:0 1 280px"><input type="checkbox" id="sel_confirm"' +
+      (b.confirm ? " checked" : "") +
+      '><span><span class="t">Confirm before switching</span>' +
+      '<span class="d">Ask Yes/No on tap (groups / All Lights / garage)</span></span></label>' +
+    '<div style="flex:0 1 auto;display:flex;gap:6px;align-items:center">' +
+      '<span class="hint">Size</span>' +
+      '<button type="button" class="small" id="selWMinus">W−</button>' +
+      '<button type="button" class="small" id="selWPlus">W+</button>' +
+      '<button type="button" class="small" id="selHMinus">H−</button>' +
+      '<button type="button" class="small" id="selHPlus">H+</button>' +
+    '</div></div>' +
+    '<p class="hint">Width 1–' + layoutColsVal + ' columns, height 0.5–6 rows ' +
+    '(slim half-row included). Dragging edges on the canvas does the same.</p>';
+  function bind(id, key, isCheck){
+    var inp = $(id);
+    inp.addEventListener("input", function(){
+      b[key] = isCheck ? inp.checked : inp.value;
+      markFormTouched();
+      if (key === "visible"){
+        if (b.visible !== false) ensureLayout(layoutColsVal);
+        renderCanvas();
+      } else if (key === "label" || key === "type" ||
+                 key === "entity" || key === "group" ||
+                 key === "url" || key === "icon"){
+        renderCanvas();
+      }
+    });
+  }
+  bind("sel_label","label"); bind("sel_type","type");
+  bind("sel_action","action"); bind("sel_icon","icon");
+  bind("sel_entity","entity"); bind("sel_group","group");
+  bind("sel_url","url");
+  bind("sel_visible","visible",true); bind("sel_confirm","confirm",true);
+  function resize(dw, dh){
+    var pos = layoutPos(b, layoutColsVal) || [0,0];
+    var nw = Math.max(1, Math.min(layoutColsVal - pos[0], w + dw));
+    var nh = Math.max(1, Math.min(MAX_SPAN_H_HALF, h + dh));
+    putSpans(b, nw, nh);
+    applyPosMap(layoutColsVal, resolvePushDown(layoutColsVal,
+      selectedButton, currentPosMap(layoutColsVal)));
+    markFormTouched(); renderCanvas(); renderSelectedPanel();
+  }
+  $("selWMinus").addEventListener("click", function(){ resize(-1,0); });
+  $("selWPlus").addEventListener("click", function(){ resize(1,0); });
+  $("selHMinus").addEventListener("click", function(){ resize(0,-1); });
+  $("selHPlus").addEventListener("click", function(){ resize(0,1); });
+  $("selDelete").addEventListener("click", function(){
+    if (!confirm('Delete button "' + (b.label || "Button") +
+        '" from this profile?')) return;
+    draftButtons.splice(selectedButton, 1);
+    selectedButton = -1;
+    markFormTouched(); renderCanvas(); renderSelectedPanel();
+  });
+  $("selDup").addEventListener("click", function(){
+    var copy = clone(b);
+    copy.label = (copy.label || "Button") + " copy";
+    if (copy.layout) delete copy.layout[layoutColsVal];
+    draftButtons.push(copy);
+    selectedButton = draftButtons.length - 1;
+    ensureLayout(layoutColsVal);
+    markFormTouched(); renderCanvas(); renderSelectedPanel();
+  });
+  if (activeId && $(activeId)) $(activeId).focus();
+}
+function renderGroups(){
+  var box = $("groupList");
+  if (!draftGroups.length){
+    box.innerHTML = '<div class="empty" style="padding:12px">No groups.</div>';
+  } else {
+    box.innerHTML = draftGroups.map(function(g, i){
+      g = (g && typeof g === "object") ? g : {};
+      var members = Array.isArray(g.members) ? g.members.join("\n") : "";
+      return '<div class="grouprow" data-i="' + i + '">' +
+        '<div class="row"><label class="field"><span>Group name</span>' +
+        '<input type="text" data-gk="name" value="' + esc(g.name || "") + '"></label>' +
+        '<div style="flex:0 1 auto;align-self:end;padding-bottom:12px">' +
+        '<button type="button" class="small danger" data-gdel="1">Delete group</button></div></div>' +
+        '<label class="field"><span>Members (entity IDs, one per line)</span>' +
+        '<textarea class="small" data-gk="members" spellcheck="false">' +
+        esc(members) + '</textarea></label></div>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".grouprow"), function(row){
+      var i = Number(row.getAttribute("data-i"));
+      Array.prototype.forEach.call(row.querySelectorAll("[data-gk]"), function(inp){
+        inp.addEventListener("input", function(){
+          if (!draftGroups[i] || typeof draftGroups[i] !== "object")
+            draftGroups[i] = {};
+          if (inp.getAttribute("data-gk") === "name"){
+            var old = draftGroups[i].name;
+            draftGroups[i].name = inp.value;
+            draftButtons.forEach(function(b){
+              if (b && b.group === old) b.group = inp.value;
+            });
+          } else {
+            draftGroups[i].members = inp.value.split(/\n/)
+              .map(function(x){ return x.trim(); }).filter(Boolean);
+          }
+          syncGroupsJson(); markFormTouched();
+        });
+      });
+      row.querySelector("[data-gdel]").addEventListener("click", function(){
+        if (!confirm('Delete group "' +
+            (draftGroups[i].name || "Group") + '"?')) return;
+        draftGroups.splice(i, 1);
+        syncGroupsJson(); markFormTouched();
+        renderGroups(); renderSelectedPanel();
+      });
+    });
+  }
+  syncGroupsJson();
+}
+function syncGroupsJson(){
+  if (!groupsJsonTouched)
+    $("f_groups").value = JSON.stringify(draftGroups, null, 2);
+}
+function renderButtons(){ renderCanvas(); renderSelectedPanel(); }
+
 function markFormTouched(){ formTouched = true; setDirty(true); }
 
 /* Read the form into the working copy. Returns true, or throws with a
@@ -813,14 +1675,22 @@ function collectForm(){
   var name = $("f_name").value.trim();
   if (!name) throw new Error("Profile name cannot be empty.");
   var groups;
-  try { groups = JSON.parse($("f_groups").value || "[]"); }
-  catch(e){ $("groupsError").textContent = "Groups JSON is invalid: " + e.message;
-    throw new Error("Groups JSON is invalid: " + e.message); }
-  if (!Array.isArray(groups)){
-    $("groupsError").textContent = "Groups must be a JSON array [ … ].";
-    throw new Error("Groups must be a JSON array [ … ].");
-  }
+  if (groupsJsonTouched){
+    try { groups = JSON.parse($("f_groups").value || "[]"); }
+    catch(e){ $("groupsError").textContent = "Groups JSON is invalid: " + e.message;
+      throw new Error("Groups JSON is invalid: " + e.message); }
+    if (!Array.isArray(groups)){
+      $("groupsError").textContent = "Groups must be a JSON array [ … ].";
+      throw new Error("Groups must be a JSON array [ … ].");
+    }
+    draftGroups = groups; groupsJsonTouched = false; renderGroups();
+  } else groups = clone(draftGroups);
   $("groupsError").textContent = "";
+  ensureLayout(layoutColsVal);
+  var layoutProblems = validateLayout();
+  if (layoutProblems.length)
+    throw new Error("Layout problem: " + layoutProblems.join("; ") +
+      ". Move or resize the tile, then save again.");
   var accent = hexToArgb($("f_accentHex").value, p.settings.accent);
   if (accent === null)
     throw new Error("Accent color must be a hex color like #FFB84D.");
@@ -944,7 +1814,7 @@ function releaseClaim(id){
 /* ---------- save / push with conflict check ---------- */
 /* Heartbeat-ish fields a device may update on its own; a change to only
    these is merged silently instead of raising a conflict. */
-var CLAIM_FIELDS = ["claimedBy","claimedName","lastSeen"];
+var CLAIM_FIELDS = ["claimedBy","claimedName","lastSeen","device"];
 function profileChanged(a, b, ignoreClaim){
   if (!a || !b) return a !== b;
   var x = clone(a), y = clone(b);
@@ -1070,6 +1940,12 @@ function reload(force){
 function init(){
   buildChecks();
   loadCreds();
+  updateAuthUi();
+  $("loginBtn").addEventListener("click", startLogin);
+  $("logoutBtn").addEventListener("click", logout);
+  $("haUrl").addEventListener("keydown", function(e){
+    if (e.key === "Enter"){ e.preventDefault(); startLogin(); }
+  });
   $("connectBtn").addEventListener("click", function(){
     connect().then(function(){ reload(!dirty); }).catch(function(){});
   });
@@ -1100,7 +1976,10 @@ function init(){
   $("editForm").addEventListener("submit", function(e){ e.preventDefault(); savePush(); });
   $("editForm").addEventListener("input", function(e){
     if (e.target === $("f_raw")){ rawTouched = true; setDirty(true); }
-    else if (e.target.closest && e.target.closest("#buttonList")){ /* handled per-row */ }
+    else if (e.target === $("f_groups")){ groupsJsonTouched = true; setDirty(true); }
+    else if (e.target.closest && (e.target.closest("#selectedPanel") ||
+             e.target.closest("#groupList") ||
+             e.target.closest("#layoutCanvas"))){ /* handled in place */ }
     else markFormTouched();
     if (e.target === $("f_name"))
       $("editTitle").textContent = "Edit — " + e.target.value;
@@ -1129,9 +2008,40 @@ function init(){
   $("addButtonBtn").addEventListener("click", function(){
     draftButtons.push({label:"New Button", type:"entity", entity:"",
       action:"toggle", visible:true, confirm:false});
+    selectedButton = draftButtons.length - 1;
+    ensureLayout(layoutColsVal);
     markFormTouched(); renderButtons();
-    var rows = $("buttonList").querySelectorAll(".btnrow input[data-k=label]");
-    if (rows.length){ var last = rows[rows.length-1]; last.focus(); last.select(); }
+    var inp = $("sel_label");
+    if (inp){ inp.focus(); inp.select(); }
+  });
+  $("layoutCols").addEventListener("change", function(){
+    layoutColsVal = clampInt(this.value, 2, 8, 5);
+    ensureLayout(layoutColsVal);
+    renderCanvas(); renderSelectedPanel();
+  });
+  $("addGroupBtn").addEventListener("click", function(){
+    draftGroups.push({name:"New Group", members:[]});
+    syncGroupsJson(); markFormTouched(); renderGroups();
+  });
+  $("applyGroupsBtn").addEventListener("click", function(){
+    try {
+      var g = JSON.parse($("f_groups").value || "[]");
+      if (!Array.isArray(g)) throw new Error("Groups must be a JSON array [ … ].");
+      draftGroups = g; groupsJsonTouched = false;
+      $("groupsError").textContent = "";
+      markFormTouched(); renderGroups(); renderSelectedPanel();
+      showMsg("Groups JSON applied. Save / Push to send it.","ok");
+    } catch(e){
+      $("groupsError").textContent = e.message;
+      showMsg(e.message,"err");
+    }
+  });
+  var resizeTimer = null;
+  window.addEventListener("resize", function(){
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function(){
+      if (selectedId) renderCanvas();
+    }, 150);
   });
   $("applyRawBtn").addEventListener("click", function(){
     try { applyRaw(); } catch(e){ showMsg(e.message,"err"); }
@@ -1146,6 +2056,10 @@ function init(){
   });
   window.addEventListener("beforeunload", function(e){
     if (dirty){ e.preventDefault(); e.returnValue = ""; }
+  });
+  // OAuth callback first; otherwise auto-reconnect a saved login/token.
+  handleOAuthCallback().then(function(handled){
+    if (!handled) autoReconnect();
   });
 }
 document.addEventListener("DOMContentLoaded", init);

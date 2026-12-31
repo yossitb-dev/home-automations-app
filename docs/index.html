@@ -310,6 +310,10 @@
             <input id="f_candleMin" type="number" inputmode="numeric"
               min="0" max="60" step="1" placeholder="15">
           </label>
+          <label class="field narrow"><span>מוצאי שבת / יום טוב (minutes after sunset, 0–120)</span>
+            <input id="f_motzeiOffset" type="number" inputmode="numeric"
+              min="0" max="120" step="1" placeholder="72">
+          </label>
           <label class="field narrow"><span>Hebrew date changes (minutes after sunset, 0–120)</span>
             <input id="f_hebrewOffset" type="number" inputmode="numeric"
               min="0" max="120" step="1" placeholder="60">
@@ -482,7 +486,7 @@ var BOOLS = [
 ];
 function defaultSettings(){
   var s = { deviceName:"", intercomRingVolume:80, doorPopupTimeoutSec:60,
-    screensaverTimeoutSec:60, hebrewRolloverOffsetMin:60, candleLightingMin:15,
+    screensaverTimeoutSec:60, hebrewRolloverOffsetMin:60, candleLightingMin:15, motzeiOffsetMin:72,
     theme:"Dark Navy", accent:(0xFFFFB84D|0), radius:24, columns:0, uiScalePct:100,
     clockSize:1, bgStyle:"Gradient", buttons:[], groups:[] };
   BOOLS.forEach(function(b){ s[b[0]] = b[3]; });
@@ -1242,6 +1246,8 @@ function fillForm(p){
     clampInt(s.hebrewRolloverOffsetMin, 0, 120, 60);
   $("f_candleMin").value =
     clampInt(s.candleLightingMin, 0, 60, 15);
+  $("f_motzeiOffset").value =
+    clampInt(s.motzeiOffsetMin, 0, 120, 72);
   ensureOption($("f_theme"), s.theme); $("f_theme").value = s.theme || "Dark Navy";
   ensureOption($("f_bgStyle"), s.bgStyle); $("f_bgStyle").value = s.bgStyle || "Gradient";
   $("f_columns").value = String(clampInt(s.columns, 0, 7, 0));
@@ -2091,6 +2097,9 @@ function collectForm(){
   var candleTxt = $("f_candleMin").value.trim();
   s.candleLightingMin = candleTxt === "" ? 15
     : clampInt(candleTxt, 0, 60, 15);
+  var motzeiTxt = $("f_motzeiOffset").value.trim();
+  s.motzeiOffsetMin = motzeiTxt === "" ? 72
+    : clampInt(motzeiTxt, 0, 120, 72);
   s.theme = $("f_theme").value;
   s.bgStyle = $("f_bgStyle").value;
   s.columns = clampInt($("f_columns").value, 0, 7, 0);   // 0=Auto, 1=2 … 7=8

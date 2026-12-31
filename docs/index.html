@@ -488,6 +488,7 @@ var layoutColsVal = 5;  // column layout being edited on the canvas
 var groupsJsonTouched = false;
 var dirty = false, formTouched = false, rawTouched = false, busy = false;
 var authMode = "";      // "oauth" | "token"
+var latestApp = null;   // {versionCode, versionName} from update manifest
 var oauthRefreshTimer = null;
 
 /* ---------- small helpers ---------- */
@@ -1002,17 +1003,18 @@ function renderList(){
             ? " · " + esc(p.device.screenWidthDp) + "×" +
               esc(p.device.screenHeightDp) + " dp" : "") +
           (p.device.columns ? " · " + esc(p.device.columns) + " cols" : "") +
-          (p.device.appVersionName
-            ? " · app v" + esc(p.device.appVersionName) : "") +
           "</div>"
         : "") +
+      appVersionHtml(p) +
       updateStatusHtml(p) +
       '<div class="meta">Updated <span title="' + esc(absTime(p.updatedAt)) + '">' +
         esc(relTime(p.updatedAt)) + "</span></div>" +
       '<div class="acts">' +
         '<button type="button" class="small" data-act="edit">Edit</button>' +
         '<button type="button" class="small" data-act="copy">Copy</button>' +
-        (claimed ? '<button type="button" class="small" data-act="updateApp">Update app now</button>' : "") +
+        (claimed ? (deviceUpToDate(p)
+            ? '<button type="button" class="small" data-act="updateApp" disabled title="Already on the latest version">Up to date</button>'
+            : '<button type="button" class="small" data-act="updateApp">Update app now</button>') : "") +
         (claimed ? '<button type="button" class="small" data-act="release">Release claim</button>' : "") +
         '<button type="button" class="small danger" data-act="delete">Delete</button>' +
       '</div></div>';
@@ -1036,6 +1038,46 @@ function renderList(){
    One-shot command on the claimed profile; device ignores
    stale/expired/replayed ids. Editor is HA-login authenticated.
    Offline device: command waits until expiry (24h), shown here. */
+/* Latest published app version, from the same-origin Pages copy
+   of the update manifest (the releases manifest has no CORS
+   header). Refreshed on load and on Reload. */
+function fetchLatestApp(){
+  return fetch("update.json?t=" + Date.now(), {cache:"no-store"})
+    .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json(); })
+    .then(function(m){
+      if (m && Number(m.versionCode) > 0){
+        latestApp = {versionCode:Number(m.versionCode),
+                     versionName:String(m.versionName || "")};
+        if (root) renderList();
+      }
+    }).catch(function(){ /* keep last known / unknown */ });
+}
+function deviceAppCode(p){
+  return p && p.device ? Number(p.device.appVersionCode) || 0 : 0;
+}
+function deviceUpToDate(p){
+  return !!(latestApp && deviceAppCode(p) >= latestApp.versionCode
+            && deviceAppCode(p) > 0);
+}
+/* "app v2.42 · latest v2.43 — update available" /
+   "app v2.43 · up to date (latest v2.43)" */
+function appVersionHtml(p){
+  var dev = p.device || {};
+  var cur = dev.appVersionName ? "app v" + esc(dev.appVersionName) : "";
+  if (!cur && !latestApp) return "";
+  var txt = cur;
+  if (latestApp){
+    var latest = "latest v" + esc(latestApp.versionName);
+    if (deviceUpToDate(p))
+      txt = (cur ? cur + " · " : "") + "up to date (" + latest + ")";
+    else if (deviceAppCode(p) > 0)
+      txt = (cur ? cur + " · " : "") + latest + " — update available";
+    else
+      txt = (cur ? cur + " · " : "") + latest;
+  }
+  return '<div class="meta">' + txt + "</div>";
+}
 function updateStatusHtml(p){
   var st = p.updateStatus, cmd = p.updateCommand;
   if (!st && !cmd) return "";
@@ -1059,6 +1101,12 @@ function sendUpdateCommand(id){
   var p = profiles()[id];
   if (!p || !p.claimedBy){
     showMsg("Only a claimed profile has a device to update.","err");
+    return;
+  }
+  if (deviceUpToDate(p)){
+    showMsg("Already up to date (v" +
+      ((p.device && p.device.appVersionName) || "?") +
+      " is the latest).","ok");
     return;
   }
   if (!confirm('Send "Update app now" to "' + p.name + '" (' +
@@ -2232,6 +2280,7 @@ function setBusy(v){
    "createBtn","discardBtn"].forEach(function(id){ $(id).disabled = v; });
 }
 function reload(force){
+  fetchLatestApp();
   if (!connected){ showMsg("Not connected. Press Connect first.","err"); return; }
   if (dirty && !force &&
       !confirm("You have unsaved changes. Reloading discards them. Continue?"))
@@ -2259,6 +2308,7 @@ function reload(force){
 
 /* ---------- wiring ---------- */
 function init(){
+  fetchLatestApp();
   buildChecks();
   loadCreds();
   updateAuthUi();

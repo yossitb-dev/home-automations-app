@@ -305,6 +305,7 @@
         </div>
 
         <h3>Zmanim</h3>
+        <div class="checks" id="zmanimChecks"></div>
         <div class="row">
           <label class="field narrow"><span>הדלקת נרות — candle lighting (minutes before sunset, 0–60)</span>
             <input id="f_candleMin" type="number" inputmode="numeric"
@@ -319,7 +320,7 @@
               min="0" max="120" step="1" placeholder="60">
           </label>
         </div>
-        <p class="hint">Candle lighting shows on the screensaver every Erev Shabbos and Erev Yom Tov (incl. second days, diaspora). Sunset is computed on the device from the Home Assistant location.</p>
+        <p class="hint">Candle lighting shows on the screensaver every Erev Shabbos and Erev Yom Tov (incl. second days, diaspora). פרשת השבוע is computed on the device (diaspora schedule, incl. double parshas and special Shabbosim). Sunset is computed on the device from the Home Assistant location.</p>
 
         <h3>Appearance</h3>
         <div class="row">
@@ -482,7 +483,8 @@ var BOOLS = [
   ["lockdownMode","Lockdown (device owner, includes kiosk)","True lockdown on a provisioned wall tablet — full screen/lock task included, no separate kiosk needed. Never engages on a phone.",false,"lockChecks"],
   ["keepScreen","Keep screen on","",false,"lockChecks"],
   ["restrictWebTile","Restrict web tile settings","Music/web tile settings need unlocking first.",false,"lockChecks"],
-  ["showClock","Show clock","Off hides the clock on the dashboard.",true,"clockChecks"]
+  ["showClock","Show clock","Off hides the clock on the dashboard.",true,"clockChecks"],
+  ["showParsha","Show פרשת השבוע on screensaver","Weekly parsha under the Hebrew date; prominent Friday/Shabbos.",true,"zmanimChecks"]
 ];
 function defaultSettings(){
   var s = { deviceName:"", intercomRingVolume:80, doorPopupTimeoutSec:60,

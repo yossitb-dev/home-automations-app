@@ -1,1 +1,1 @@
-{"versionCode": 62, "versionName": "2.51", "apkUrl": "https://github.com/yossitb-dev/home-automations-app/releases/latest/download/HomeAutomations.apk", "notes": "RTL AM/PM fix + responsive screensaver sizing"}
+{"versionCode": 63, "versionName": "2.52", "apkUrl": "https://github.com/yossitb-dev/home-automations-app/releases/latest/download/HomeAutomations.apk", "notes": "Screensaver parsha line wraps at segment separators only, times unbreakable; clear-night weather shows moon."}

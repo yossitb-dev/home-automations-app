@@ -346,6 +346,12 @@
               <input type="number" id="f_radius" min="0" max="36" step="1">
             </span>
           </label>
+          <label class="field"><span>Dashboard size % (60–120; smaller fits more Auto columns — large low-res tablet ≈70)</span>
+            <span class="rangewrap">
+              <input type="range" id="f_uiScaleRange" min="60" max="120" step="5">
+              <input type="number" id="f_uiScale" min="60" max="120" step="5">
+            </span>
+          </label>
         </div>
 
         <h3>Dashboard layout — drag the buttons</h3>
@@ -463,7 +469,7 @@ var BOOLS = [
 function defaultSettings(){
   var s = { deviceName:"", intercomRingVolume:80, doorPopupTimeoutSec:60,
     screensaverTimeoutSec:60,
-    theme:"Dark Navy", accent:(0xFFFFB84D|0), radius:24, columns:0,
+    theme:"Dark Navy", accent:(0xFFFFB84D|0), radius:24, columns:0, uiScalePct:100,
     clockSize:1, bgStyle:"Gradient", buttons:[], groups:[] };
   BOOLS.forEach(function(b){ s[b[0]] = b[3]; });
   return s;
@@ -1093,6 +1099,8 @@ function fillForm(p){
   showAccent(("accent" in s) ? s.accent : (0xFFFFB84D|0));
   var rad = clampInt(s.radius, 0, 36, 24);
   $("f_radius").value = rad; $("f_radiusRange").value = rad;
+  var uiScale = clampInt(s.uiScalePct, 60, 120, 100);
+  $("f_uiScale").value = uiScale; $("f_uiScaleRange").value = uiScale;
   draftButtons = clone(Array.isArray(s.buttons) ? s.buttons : []);
   draftGroups = clone(Array.isArray(s.groups) ? s.groups : []);
   selectedButton = -1;
@@ -1425,11 +1433,14 @@ function canvasMetrics(){
   var cellW = width / cols;
   var halfH = cellW / 2; // square 1x1 like the app
   if (d && d.screenWidthDp && Number(d.columns) === cols){
-    var devW = Math.max(1, Number(d.screenWidthDp) - 28);
+    var uiScale = clampInt($("f_uiScale") && $("f_uiScale").value,
+      60, 120, 100) / 100;
+    var devW = Math.max(1, Number(d.screenWidthDp) - 28 * uiScale);
     var scale = width / devW; // >1 on a big monitor: intended
     var pitchDp = devW / cols;
-    var cardHDp = Math.max(132, Math.min(172, pitchDp - 10));
-    halfH = ((cardHDp + 10) / 2) * scale;
+    var cardHDp = Math.max(132 * uiScale,
+      Math.min(172 * uiScale, pitchDp - 10 * uiScale));
+    halfH = ((cardHDp + 10 * uiScale) / 2) * scale;
   }
   return {width: width, cellW: cellW, halfH: halfH, cols: cols};
 }
@@ -1825,6 +1836,7 @@ function collectForm(){
   s.clockSize = clampInt($("f_clockSize").value, 0, 2, 1);
   s.accent = accent;
   s.radius = clampInt($("f_radius").value, 0, 36, 24);
+  s.uiScalePct = clampInt($("f_uiScale").value, 60, 120, 100);
   s.buttons = clone(draftButtons);
   s.groups = groups;
   var stripped = stripSecrets(s);
@@ -2113,6 +2125,11 @@ function init(){
     $("f_radius").value = this.value; });
   $("f_radius").addEventListener("input", function(){
     $("f_radiusRange").value = clampInt(this.value, 0, 36, 24); });
+  $("f_uiScaleRange").addEventListener("input", function(){
+    $("f_uiScale").value = this.value; renderCanvas(); });
+  $("f_uiScale").addEventListener("input", function(){
+    $("f_uiScaleRange").value = clampInt(this.value, 60, 120, 100);
+    renderCanvas(); });
   $("f_accentColor").addEventListener("input", function(){
     var p = profiles()[selectedId];
     showAccent(hexToArgb(this.value, p && p.settings.accent));

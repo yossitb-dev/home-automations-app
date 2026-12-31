@@ -461,8 +461,8 @@ var BOOLS = [
   ["intercomOutside","Outside calling","Reachable via Home Assistant when off the home network. Tablets need this on too.",true,"intercomChecks"],
   ["dingPopup","Pop up camera when doorbell rings","",true,"doorChecks"],
   ["motionPopup","Also pop up on motion","",false,"doorChecks"],
-  ["kioskMode","Kiosk mode","Screen-pinning lock to the dashboard (escapable without device owner).",false,"lockChecks"],
-  ["lockdownMode","Lockdown (device owner)","True lockdown on a provisioned wall tablet. Never engages on a phone.",false,"lockChecks"],
+  ["kioskMode","Kiosk mode","Screen-pinning lock to the dashboard (escapable without device owner). Included automatically when Lockdown is on.",false,"lockChecks"],
+  ["lockdownMode","Lockdown (device owner, includes kiosk)","True lockdown on a provisioned wall tablet — full screen/lock task included, no separate kiosk needed. Never engages on a phone.",false,"lockChecks"],
   ["keepScreen","Keep screen on","",false,"lockChecks"],
   ["restrictWebTile","Restrict web tile settings","Music/web tile settings need unlocking first.",false,"lockChecks"],
   ["showClock","Show clock","Off hides the clock on the dashboard.",true,"clockChecks"]
@@ -1037,6 +1037,18 @@ function buildChecks(){
       (b[2] ? '<span class="d">' + esc(b[2]) + "</span>" : "") + "</span>";
     $(b[4]).appendChild(lab);
   });
+  var ld = $("f_lockdownMode");
+  if (ld) ld.addEventListener("change", function(){
+    syncLockChecks(); markFormTouched();
+  });
+}
+/* Lockdown includes kiosk: kiosk checkbox disabled+checked
+   while lockdown is on, saved profile never carries both. */
+function syncLockChecks(){
+  var ld = $("f_lockdownMode"), ki = $("f_kioskMode");
+  if (!ld || !ki) return;
+  if (ld.checked) { ki.checked = true; ki.disabled = true; }
+  else ki.disabled = false;
 }
 function ensureOption(sel, value){
   if (value == null || value === "") return;
@@ -1083,6 +1095,7 @@ function fillForm(p){
   BOOLS.forEach(function(b){
     $("f_" + b[0]).checked = (b[0] in s) ? !!s[b[0]] : b[3];
   });
+  syncLockChecks();
   var vol = clampInt(s.intercomRingVolume, 0, 100, 80);
   $("f_ringVol").value = vol; $("f_ringVolRange").value = vol;
   ensureOption($("f_doorTimeout"), s.doorPopupTimeoutSec);
@@ -1923,6 +1936,7 @@ function collectForm(){
   p.name = name;
   s.deviceName = $("f_deviceName").value.trim();
   BOOLS.forEach(function(b){ s[b[0]] = $("f_" + b[0]).checked; });
+  if (s.lockdownMode) s.kioskMode = false; // included in lockdown
   s.intercomRingVolume = clampInt($("f_ringVol").value, 0, 100, 80);
   s.doorPopupTimeoutSec = Number($("f_doorTimeout").value);
   var saverTxt = $("f_screensaver").value.trim();

@@ -1,0 +1,1 @@
+{"versionCode": 54, "versionName": "2.43", "apkUrl": "https://github.com/yossitb-dev/home-automations-app/releases/latest/download/HomeAutomations.apk", "notes": "Hebrew date rolls to next day 60 minutes after sunset (tzeit), sunset computed on-device from Home Assistant location. Editor shows current vs latest app version."}

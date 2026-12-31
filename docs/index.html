@@ -1162,25 +1162,74 @@ function putSpans(b, cols, w, half){
   b.spans[String(Math.max(2, Math.min(8, cols)))] = {w: w, h2: half};
   /* legacy global span deliberately not overwritten */
 }
-/* Mirror of app adaptSpanForCols: first show at a narrower
-   column count than an existing layout (tablet profile, phone
-   layout) derives a smaller span for this count only. */
-function adaptSpanForCols(b, cols){
-  if (!b || spanEntry(b, cols) || !b.layout) return false;
-  var source = -1;
-  Object.keys(b.layout).forEach(function(k){
-    var n = Number(k);
-    if (n > cols && (source < 0 || n < source)) source = n;
-  });
-  if (source < 0) return false;
+/* Mirror of app v2.40 proportional adaptation: a layout for a
+   new column count is derived from the best existing layout --
+   positions/widths from rounded source edges (5-col full row ->
+   widths 2,1,2,1,2 at 8 cols), rows/heights kept, slim stays
+   slim, tall stays tall widening. Never shelf-pack when a
+   source arrangement exists. */
+function adaptSpanForCols(b, cols, source, srcCol){
+  if (!b || !source || source === cols || spanEntry(b, cols))
+    return false;
   var w = spanWOf(b, source), h = spanHHalfOf(b, source);
-  var w2 = Math.max(1, Math.min(cols, Math.ceil(w * cols / source)));
-  if (b.type === "web") w2 = Math.min(cols, Math.max(w2, 2));
-  var h2 = h <= 2 ? h : Math.max(2, Math.min(MAX_SPAN_H_HALF,
-    Math.ceil(h * cols / source)));
-  if (w2 === spanWOf(b, cols) && h2 === spanHHalfOf(b, cols)) return false;
+  var r = cols / source;
+  var left = Math.round(srcCol * r);
+  var right = Math.round((srcCol + w) * r);
+  var w2 = Math.max(1, Math.min(cols, right - left));
+  if (b.type === "web" && cols <= 3)
+    w2 = Math.min(cols, Math.max(w2, 2));
+  var h2 = h <= 2 ? h : cols >= source ? h
+    : Math.max(2, Math.min(MAX_SPAN_H_HALF, Math.ceil(h * r)));
   putSpans(b, cols, w2, h2);
   return true;
+}
+function adaptedCol(srcCol, source, cols){
+  return Math.round(srcCol * cols / source);
+}
+function layoutSrc(b, cols){
+  var p = b && b.layout && b.layout[String(cols)];
+  return (p && p.src) ? Number(p.src) || 0 : 0;
+}
+function bestSourceCols(cols, vis){
+  var best = -1, bestCov = 0, bestOrig = 0, bestDist = 1e9;
+  for (var cand = 2; cand <= 8; cand++){
+    if (cand === cols) continue;
+    var cov = 0, orig = 0;
+    vis.forEach(function(b){
+      if (layoutPos(b, cand)){
+        cov++;
+        if (!layoutSrc(b, cand)) orig++;
+      }
+    });
+    if (!cov) continue;
+    var dist = Math.abs(Math.log(cols / cand));
+    var better;
+    if (best < 0) better = true;
+    else if ((cov === vis.length) !== (bestCov === vis.length))
+      better = cov === vis.length;
+    else if (cov !== bestCov) better = cov > bestCov;
+    else if ((orig === cov) !== (bestOrig === bestCov))
+      better = orig === cov;
+    else better = dist < bestDist - 1e-9;
+    if (better){ best = cand; bestCov = cov; bestOrig = orig;
+      bestDist = dist; }
+  }
+  if (bestCov * 2 < vis.length) return -1;
+  return best;
+}
+function placePushDown(cols, col, row, w, h, occupied){
+  col = Math.max(0, Math.min(cols - w, col));
+  row = Math.max(0, Math.min(400, row));
+  for (var guard = 0; guard < 200; guard++){
+    var pushTo = -1;
+    occupied.forEach(function(o){
+      if (rectsOverlap(col,row,w,h,o[0],o[1],o[2],o[3]))
+        pushTo = Math.max(pushTo, o[1] + o[3]);
+    });
+    if (pushTo < 0) break;
+    row = pushTo;
+  }
+  return [col, row];
 }
 function spanLabel(w, half){
   return w + "×" + (half % 2 === 0 ? String(half/2)
@@ -1191,9 +1240,11 @@ function layoutPos(b, cols){
   if (!p || p.col === undefined || p.row === undefined) return null;
   return [Math.round(Number(p.col) || 0), Math.round(Number(p.row) || 0)];
 }
-function putLayoutPos(b, cols, col, row){
+function putLayoutPos(b, cols, col, row, src){
   if (!b.layout || typeof b.layout !== "object") b.layout = {};
-  b.layout[String(cols)] = {col: col, row: row};
+  var p = {col: col, row: row};
+  if (src) p.src = src; /* derived by adaptation, not hand-placed */
+  b.layout[String(cols)] = p;
   b.gridCol = col; b.gridRow = row;
 }
 function rectsOverlap(c1,r1,w1,h1,c2,r2,w2,h2){
@@ -1216,44 +1267,78 @@ function visibleButtons(){
     return b && typeof b === "object" && b.visible !== false;
   });
 }
-/* Ensure every visible button has a valid non-overlapping position
-   for cols, mirroring the app: no positions at all -> shelf-pack
-   migration; otherwise keep valid ones, relocate clashes/new. */
+/* Ensure every visible button has a valid non-overlapping
+   position for cols, mirroring the app (v2.40): keep stored
+   positions; adapt the rest proportionally from the best
+   source layout; shelf-pack only with no source at all. */
 function ensureLayout(cols){
-  var adapted = false;
-  draftButtons.forEach(function(b){
-    if (b && adaptSpanForCols(b, cols)) adapted = true;
-  });
   var vis = visibleButtons();
-  if (!vis.length) return adapted;
-  var anyPos = vis.some(function(b){ return layoutPos(b, cols); });
-  var changed = adapted, occupied = [];
-  if (!anyPos){
+  if (!vis.length) return false;
+  var source = bestSourceCols(cols, vis);
+  var changed = false, occupied = [], unplaced = [];
+  vis.forEach(function(b){
+    var p = layoutPos(b, cols);
+    if (!p){ unplaced.push(b); return; }
+    var w = spanWOf(b, cols), h = spanHHalfOf(b, cols);
+    var c = Math.max(0, Math.min(cols - w, p[0]));
+    var r = Math.max(0, Math.min(400, p[1]));
+    var clash = occupied.some(function(o){
+      return rectsOverlap(c,r,w,h,o[0],o[1],o[2],o[3]); });
+    if (clash){ unplaced.push(b); return; }
+    if (c !== p[0] || r !== p[1]){
+      putLayoutPos(b, cols, c, r, layoutSrc(b, cols));
+      changed = true;
+    }
+    occupied.push([c,r,w,h]);
+  });
+  if (unplaced.length && source < 0 && !occupied.length){
     var col = 0, row = 0, rowH = 0;
-    vis.forEach(function(b){
+    unplaced.forEach(function(b){
       var w = spanWOf(b, cols), h = spanHHalfOf(b, cols);
       if (col + w > cols){ col = 0; row += rowH; rowH = 0; }
       putLayoutPos(b, cols, col, row);
       occupied.push([col,row,w,h]);
       col += w; rowH = Math.max(rowH, h); changed = true;
     });
-  } else {
-    var unplaced = [];
-    vis.forEach(function(b){
-      var w = spanWOf(b, cols), h = spanHHalfOf(b, cols), p = layoutPos(b, cols);
-      if (!p){ unplaced.push(b); return; }
-      var c = Math.max(0, Math.min(cols - w, p[0]));
-      var r = Math.max(0, Math.min(400, p[1]));
-      var clash = occupied.some(function(o){
-        return rectsOverlap(c,r,w,h,o[0],o[1],o[2],o[3]); });
-      if (clash){ unplaced.push(b); return; }
-      if (c !== p[0] || r !== p[1]){ putLayoutPos(b, cols, c, r); changed = true; }
-      occupied.push([c,r,w,h]);
-    });
+    unplaced = [];
+  }
+  if (unplaced.length && source > 0){
+    var fromSource = [], noSource = [];
     unplaced.forEach(function(b){
+      (layoutPos(b, source) ? fromSource : noSource).push(b);
+    });
+    fromSource.sort(function(a,b){
+      var pa = layoutPos(a, source), pb = layoutPos(b, source);
+      return pa[1] !== pb[1] ? pa[1] - pb[1] : pa[0] - pb[0];
+    });
+    fromSource.forEach(function(b){
+      var sp = layoutPos(b, source);
+      if (adaptSpanForCols(b, cols, source, sp[0])) changed = true;
       var w = spanWOf(b, cols), h = spanHHalfOf(b, cols);
-      var cell = firstFreeCell(cols, w, h, occupied);
-      putLayoutPos(b, cols, cell[0], cell[1]);
+      var cell = placePushDown(cols,
+        adaptedCol(sp[0], source, cols), sp[1], w, h, occupied);
+      putLayoutPos(b, cols, cell[0], cell[1], source);
+      occupied.push([cell[0],cell[1],w,h]); changed = true;
+    });
+    unplaced = noSource;
+  }
+  unplaced.forEach(function(b){
+    var w = spanWOf(b, cols), h = spanHHalfOf(b, cols);
+    var cell = firstFreeCell(cols, w, h, occupied);
+    putLayoutPos(b, cols, cell[0], cell[1]);
+    occupied.push([cell[0],cell[1],w,h]); changed = true;
+  });
+  if (source > 0){
+    draftButtons.forEach(function(b){
+      if (!b || b.visible !== false) return;
+      if (layoutPos(b, cols)) return;
+      var sp = layoutPos(b, source);
+      if (!sp) return;
+      if (adaptSpanForCols(b, cols, source, sp[0])) changed = true;
+      var w = spanWOf(b, cols), h = spanHHalfOf(b, cols);
+      var cell = placePushDown(cols,
+        adaptedCol(sp[0], source, cols), sp[1], w, h, occupied);
+      putLayoutPos(b, cols, cell[0], cell[1], source);
       occupied.push([cell[0],cell[1],w,h]); changed = true;
     });
   }

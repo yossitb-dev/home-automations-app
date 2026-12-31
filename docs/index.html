@@ -297,6 +297,12 @@
 
         <h3>Lockdown &amp; screen</h3>
         <div class="checks" id="lockChecks"></div>
+        <div class="row" style="margin-top:12px">
+          <label class="field narrow"><span>Screensaver after (mm:ss — 1:15 = 75s; blank = off, min 0:15)</span>
+            <input id="f_screensaver" type="text" inputmode="numeric"
+              placeholder="1:00" pattern="[0-9]+:[0-5][0-9]">
+          </label>
+        </div>
 
         <h3>Appearance</h3>
         <div class="row">
@@ -448,13 +454,15 @@ var BOOLS = [
   ["intercomOutside","Outside calling","Reachable via Home Assistant when off the home network. Tablets need this on too.",true,"intercomChecks"],
   ["dingPopup","Pop up camera when doorbell rings","",true,"doorChecks"],
   ["motionPopup","Also pop up on motion","",false,"doorChecks"],
-  ["kioskMode","Kiosk mode","Lock the device to the dashboard.",false,"lockChecks"],
+  ["kioskMode","Kiosk mode","Screen-pinning lock to the dashboard (escapable without device owner).",false,"lockChecks"],
+  ["lockdownMode","Lockdown (device owner)","True lockdown on a provisioned wall tablet. Never engages on a phone.",false,"lockChecks"],
   ["keepScreen","Keep screen on","",false,"lockChecks"],
   ["restrictWebTile","Restrict web tile settings","Music/web tile settings need unlocking first.",false,"lockChecks"],
   ["showClock","Show clock","Off hides the clock on the dashboard.",true,"clockChecks"]
 ];
 function defaultSettings(){
   var s = { deviceName:"", intercomRingVolume:80, doorPopupTimeoutSec:60,
+    screensaverTimeoutSec:60,
     theme:"Dark Navy", accent:(0xFFFFB84D|0), radius:24, columns:0,
     clockSize:1, bgStyle:"Gradient", buttons:[], groups:[] };
   BOOLS.forEach(function(b){ s[b[0]] = b[3]; });
@@ -1074,6 +1082,9 @@ function fillForm(p){
   $("f_doorTimeout").value = String(
     [15,30,60,120,300,0].indexOf(Number(s.doorPopupTimeoutSec)) >= 0
       ? Number(s.doorPopupTimeoutSec) : 60);
+  var saverSec = Number(s.screensaverTimeoutSec);
+  $("f_screensaver").value = (isFinite(saverSec) && saverSec > 0)
+    ? Math.floor(saverSec/60) + ":" + String(saverSec%60).padStart(2,"0") : "";
   ensureOption($("f_theme"), s.theme); $("f_theme").value = s.theme || "Dark Navy";
   ensureOption($("f_bgStyle"), s.bgStyle); $("f_bgStyle").value = s.bgStyle || "Gradient";
   $("f_columns").value = String(clampInt(s.columns, 0, 7, 0));
@@ -1799,6 +1810,15 @@ function collectForm(){
   BOOLS.forEach(function(b){ s[b[0]] = $("f_" + b[0]).checked; });
   s.intercomRingVolume = clampInt($("f_ringVol").value, 0, 100, 80);
   s.doorPopupTimeoutSec = Number($("f_doorTimeout").value);
+  var saverTxt = $("f_screensaver").value.trim();
+  if (!saverTxt || saverTxt === "0") s.screensaverTimeoutSec = 0;
+  else {
+    var m = /^(\d+):([0-5]\d)$/.exec(saverTxt);
+    if (!m) throw new Error("Screensaver must be mm:ss (e.g. 0:30, 1:00), or blank for off.");
+    var saverTotal = Number(m[1])*60 + Number(m[2]);
+    if (saverTotal < 15) throw new Error("Screensaver minimum is 0:15 (or blank for off).");
+    s.screensaverTimeoutSec = Math.min(saverTotal, 3600);
+  }
   s.theme = $("f_theme").value;
   s.bgStyle = $("f_bgStyle").value;
   s.columns = clampInt($("f_columns").value, 0, 7, 0);   // 0=Auto, 1=2 … 7=8

@@ -315,7 +315,7 @@
           <label class="field narrow"><span>Background</span>
             <select id="f_bgStyle"><option>Gradient</option><option>Solid</option></select>
           </label>
-          <label class="field narrow"><span>Grid columns (preference — capped to fit a phone)</span>
+          <label class="field narrow"><span>Grid columns ON DEVICE (this is the setting that pushes — capped to fit a phone)</span>
             <select id="f_columns">
               <option value="0">Auto</option><option value="1">2</option>
               <option value="2">3</option><option value="3">4</option>
@@ -362,8 +362,9 @@
           pick which column layout you are editing. Nothing reaches the device until
           <b>Save / Push</b>.</p>
         <div class="canvas-tools">
-          <label class="field"><span>Layout to edit (columns)</span>
+          <label class="field"><span>Layout to edit on canvas (view only — does NOT change device columns)</span>
             <select id="layoutCols">
+              <option value="0">Auto (device columns)</option>
               <option value="2">2 columns — phone layout</option>
               <option value="3">3 columns</option>
               <option value="4">4 columns</option>
@@ -1094,6 +1095,7 @@ function fillForm(p){
   ensureOption($("f_theme"), s.theme); $("f_theme").value = s.theme || "Dark Navy";
   ensureOption($("f_bgStyle"), s.bgStyle); $("f_bgStyle").value = s.bgStyle || "Gradient";
   $("f_columns").value = String(clampInt(s.columns, 0, 7, 0));
+  updateAutoLabels(p);
   $("f_clockSize").value = String(clampInt(s.clockSize, 0, 2, 1));
   $("f_clockSize").disabled = !$("f_showClock").checked;
   showAccent(("accent" in s) ? s.accent : (0xFFFFB84D|0));
@@ -1108,18 +1110,35 @@ function fillForm(p){
   // Default the canvas to the claimed device's real column count;
   // fall back to the profile's column setting, then tablet 5.
   var dev = (p.device && typeof p.device === "object") ? p.device : null;
+  var prefCols = clampInt(s.columns, 0, 7, 0);
   if (dev && Number(dev.columns) >= 2 && Number(dev.columns) <= 8)
     layoutColsVal = Number(dev.columns);
-  else if (clampInt(s.columns, 0, 7, 0) > 0)
-    layoutColsVal = clampInt(s.columns, 0, 7, 0) + 1;
+  else if (prefCols > 0)
+    layoutColsVal = prefCols + 1;
   else layoutColsVal = 5;
-  $("layoutCols").value = String(layoutColsVal);
+  // Auto pref: canvas selector shows Auto, canvas itself uses
+  // the device-reported effective columns.
+  $("layoutCols").value = prefCols > 0
+    ? String(layoutColsVal) : "0";
   renderButtons();
   renderGroups();
   $("groupsError").textContent = "";
   $("f_raw").value = JSON.stringify(s, null, 2);
   $("rawError").textContent = "";
   formTouched = false; rawTouched = false;
+}
+/* Auto labels show the device-reported effective columns, e.g.
+   "Auto (currently 8 on device)", matching the app's Auto. */
+function updateAutoLabels(p){
+  var dev = (p && p.device && typeof p.device === "object")
+    ? p.device : null;
+  var eff = dev && Number(dev.columns) >= 2
+    && Number(dev.columns) <= 8 ? Number(dev.columns) : 0;
+  var txt = eff ? "Auto (currently " + eff + " on device)" : "Auto";
+  var fc = $("f_columns");
+  if (fc && fc.options.length) fc.options[0].text = txt;
+  var lc = $("layoutCols");
+  if (lc && lc.options.length) lc.options[0].text = txt;
 }
 function clampInt(v, lo, hi, dflt){
   v = Math.round(Number(v));
@@ -2236,9 +2255,40 @@ function init(){
     if (inp){ inp.focus(); inp.select(); }
   });
   $("layoutCols").addEventListener("change", function(){
-    layoutColsVal = clampInt(this.value, 2, 8, 5);
+    var v = clampInt(this.value, 0, 8, 0);
+    if (v === 0) {
+      // Auto: canvas follows the device-reported columns
+      // (falling back to the pref, then tablet 5). View only:
+      // the device setting is Grid columns ON DEVICE above.
+      var p = profiles()[selectedId];
+      var dev = p && p.device ? p.device : null;
+      var pref = clampInt($("f_columns").value, 0, 7, 0);
+      layoutColsVal = dev && Number(dev.columns) >= 2
+          && Number(dev.columns) <= 8 ? Number(dev.columns)
+        : pref > 0 ? pref + 1 : 5;
+    } else layoutColsVal = clampInt(v, 2, 8, 5);
     ensureLayout(layoutColsVal);
     renderCanvas(); renderSelectedPanel();
+  });
+  // Changing the device grid-columns setting moves the canvas to
+  // that layout, so what you see is what the device will use.
+  // (The canvas selector above alone never changes the device.)
+  $("f_columns").addEventListener("change", function(){
+    var pref = clampInt(this.value, 0, 7, 0);
+    if (pref > 0) {
+      layoutColsVal = pref + 1;
+      $("layoutCols").value = String(layoutColsVal);
+    } else {
+      $("layoutCols").value = "0";  // Auto (currently N)
+      var p = profiles()[selectedId];
+      var dev = p && p.device ? p.device : null;
+      if (dev && Number(dev.columns) >= 2
+          && Number(dev.columns) <= 8)
+        layoutColsVal = Number(dev.columns);
+    }
+    ensureLayout(layoutColsVal);
+    renderCanvas(); renderSelectedPanel();
+    markFormTouched();
   });
   $("addGroupBtn").addEventListener("click", function(){
     draftGroups.push({name:"New Group", members:[]});

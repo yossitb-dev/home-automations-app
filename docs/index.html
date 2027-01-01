@@ -300,14 +300,20 @@
 
         <h3>Lockdown &amp; screen</h3>
         <div class="checks" id="lockChecks"></div>
-        <div class="row" style="margin-top:12px">
+
+        <h3>Screensaver</h3>
+        <p class="hint">All screensaver settings, same as Admin on the device: idle timeout, weather page rotation, Zmanim, Shabbos / Yom Tov mode and popups.</p>
+        <div class="row">
           <label class="field narrow"><span>Screensaver after (mm:ss — 1:15 = 75s; blank = off, min 0:15)</span>
             <input id="f_screensaver" type="text" inputmode="numeric"
               placeholder="1:00" pattern="[0-9]+:[0-5][0-9]">
           </label>
+          <label class="field narrow"><span>Weather pages change every (seconds, 2–60)</span>
+            <input id="f_weatherPageSec" type="number" inputmode="numeric"
+              min="2" max="60" step="1" placeholder="6">
+          </label>
         </div>
-
-        <h3>Zmanim</h3>
+        <h3>Zmanim &amp; Shabbos mode</h3>
         <div class="checks" id="zmanimChecks"></div>
         <div class="row">
           <label class="field narrow"><span>הדלקת נרות — candle lighting (minutes before sunset, 0–60)</span>
@@ -495,7 +501,7 @@ var BOOLS = [
 ];
 function defaultSettings(){
   var s = { deviceName:"", intercomRingVolume:80, doorPopupTimeoutSec:60,
-    screensaverTimeoutSec:60, hebrewRolloverOffsetMin:60, candleLightingMin:15, motzeiOffsetMin:72,
+    screensaverTimeoutSec:60, weatherPageSec:6, hebrewRolloverOffsetMin:60, candleLightingMin:15, motzeiOffsetMin:72,
     theme:"Dark Navy", accent:(0xFFFFB84D|0), radius:24, columns:0, uiScalePct:100,
     clockSize:1, bgStyle:"Gradient", buttons:[], groups:[] };
   BOOLS.forEach(function(b){ s[b[0]] = b[3]; });
@@ -1337,6 +1343,8 @@ function fillForm(p){
   var saverSec = Number(s.screensaverTimeoutSec);
   $("f_screensaver").value = (isFinite(saverSec) && saverSec > 0)
     ? Math.floor(saverSec/60) + ":" + String(saverSec%60).padStart(2,"0") : "";
+  $("f_weatherPageSec").value =
+    clampInt(s.weatherPageSec, 2, 60, 6);
   $("f_hebrewOffset").value =
     clampInt(s.hebrewRolloverOffsetMin, 0, 120, 60);
   $("f_candleMin").value =
@@ -2193,6 +2201,9 @@ function collectForm(){
     if (saverTotal < 15) throw new Error("Screensaver minimum is 0:15 (or blank for off).");
     s.screensaverTimeoutSec = Math.min(saverTotal, 3600);
   }
+  var weatherTxt = $("f_weatherPageSec").value.trim();
+  s.weatherPageSec = weatherTxt === "" ? 6
+    : clampInt(weatherTxt, 2, 60, 6);
   var hebrewTxt = $("f_hebrewOffset").value.trim();
   s.hebrewRolloverOffsetMin = hebrewTxt === "" ? 60
     : clampInt(hebrewTxt, 0, 120, 60);

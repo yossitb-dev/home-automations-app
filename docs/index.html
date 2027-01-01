@@ -475,6 +475,7 @@ var BOOLS = [
   ["intercomVibrate","Vibrate on incoming call","",true,"intercomChecks"],
   ["intercomMulti","Allow multi-party calls","Others may join a call already in progress.",true,"intercomChecks"],
   ["intercomSpeakerDefault","Speaker by default","On for wall tablets; off = earpiece (phones).",true,"intercomChecks"],
+  ["intercomBluetoothDefault","Default to Bluetooth","Car kit / headset takes intercom calls automatically. On for phones; turn OFF for wall tablets so a Bluetooth speaker cannot steal the house intercom.",true,"intercomChecks"],
   ["intercomReliableBackground","Reliable background ringing","Keeps a visible minimized notification so Android cannot kill ringing.",false,"intercomChecks"],
   ["intercomOutside","Outside calling","Reachable via Home Assistant when off the home network. Tablets need this on too.",true,"intercomChecks"],
   ["dingPopup","Pop up camera when doorbell rings","",true,"doorChecks"],
@@ -1914,6 +1915,9 @@ function renderSelectedPanel(keepFocus){
       }).join("") + '</select></label>' +
     '<label class="field narrow"><span>Icon</span><input type="text" id="sel_icon" value="' +
       esc(b.icon || "") + '" placeholder="💡"></label>' +
+    '<label class="field narrow"><span>Button color</span>' +
+    '<input type="color" id="sel_color" value="' +
+      argbToHex(b.color == null ? (0xFFFFB84D|0) : b.color) + '"></label>' +
     '</div><div class="row">' +
     '<label class="field"><span>Entity</span><input type="text" id="sel_entity" value="' +
       esc(b.entity || "") + '" placeholder="light.kitchen" spellcheck="false"></label>' +
@@ -1956,6 +1960,10 @@ function renderSelectedPanel(keepFocus){
   }
   bind("sel_label","label"); bind("sel_type","type");
   bind("sel_action","action"); bind("sel_icon","icon");
+  $("sel_color").addEventListener("input", function(){
+    b.color = hexToArgb($("sel_color").value, b.color);
+    markFormTouched(); renderCanvas();
+  });
   bind("sel_entity","entity"); bind("sel_group","group");
   bind("sel_url","url");
   bind("sel_visible","visible",true); bind("sel_confirm","confirm",true);

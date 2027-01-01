@@ -1,1 +1,1 @@
-{"versionCode": 79, "versionName": "2.68", "apkUrl": "https://github.com/yossitb-dev/home-automations-app/releases/latest/download/HomeAutomations.apk", "notes": "Remote reboot (API/editor/Admin, device-owner) + boot straight into real lockdown; editor Reboot button"}
+{"versionCode": 80, "versionName": "2.69", "apkUrl": "https://github.com/yossitb-dev/home-automations-app/releases/latest/download/HomeAutomations.apk", "notes": "Full lockdown without lock task: HOME launcher + suspended launchers, 3-button nav, overlay edge guards, force bar re-hide in pinned state"}

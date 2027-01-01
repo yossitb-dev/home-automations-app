@@ -1,1 +1,1 @@
-{"versionCode": 70, "versionName": "2.59", "apkUrl": "https://github.com/yossitb-dev/home-automations-app/releases/latest/download/HomeAutomations.apk", "notes": "Status sensor: app posts version/update status to HA sensor.homeautomations_<profile> for API verification, no editor needed"}
+{"versionCode": 71, "versionName": "2.60", "apkUrl": "https://github.com/yossitb-dev/home-automations-app/releases/latest/download/HomeAutomations.apk", "notes": "Screensaver details: Feels/Wind/Humidity/Sunrise/Sunset (next sun times), aligned within weather block"}

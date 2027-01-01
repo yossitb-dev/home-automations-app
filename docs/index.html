@@ -245,6 +245,9 @@
       <p class="hint">A device claims a profile when it adopts it. Editing here does not
         change a device until you <b>Save / Push</b>. Releasing a claim frees the profile
         for another device to adopt.</p>
+      <p class="hint">App v2.55+: Muse can also push updates / change settings
+        via the Home Assistant API (event <span class="mono">homeautomations_command</span>,
+        profile by name, e.g. Kitchen) — no editor login needed.</p>
     </section>
 
     <!-- ============ Edit form ============ -->
@@ -1053,6 +1056,15 @@ function renderList(){
     });
   });
 }
+
+/* API commands (app v2.55+): Muse can also push updates and
+   change settings without this editor, via HA REST:
+   POST /api/events/homeautomations_command
+   {"action":"update-app","profileId":"Kitchen",
+    "commandId":"<unique>","issuedAt":<epoch ms>}
+   {"action":"set-setting","profileId":"Kitchen",
+    "key":"uiScalePct","value":70,...}
+   Device must already run v2.55+ and have the profile claimed. */
 
 /* ---------- remote app update (v2.42) ----------
    One-shot command on the claimed profile; device ignores

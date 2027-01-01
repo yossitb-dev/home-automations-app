@@ -1041,6 +1041,7 @@ function renderList(){
         (claimed ? (deviceUpToDate(p)
             ? '<button type="button" class="small" data-act="updateApp" disabled title="Already on the latest version">Up to date</button>'
             : '<button type="button" class="small" data-act="updateApp">Update app now</button>') : "") +
+        (claimed ? '<button type="button" class="small" data-act="exitLockdown">Exit lockdown</button>' : "") +
         (claimed ? '<button type="button" class="small" data-act="release">Release claim</button>' : "") +
         '<button type="button" class="small danger" data-act="delete">Delete</button>' +
       '</div></div>';
@@ -1054,6 +1055,7 @@ function renderList(){
       if (act === "edit") selectProfile(id);
       else if (act === "copy") copyProfile(id);
       else if (act === "updateApp") sendUpdateCommand(id);
+      else if (act === "exitLockdown") sendExitLockdown(id);
       else if (act === "release") releaseClaim(id);
       else if (act === "delete") deleteProfile(id);
     });
@@ -1067,6 +1069,8 @@ function renderList(){
     "commandId":"<unique>","issuedAt":<epoch ms>}
    {"action":"set-setting","profileId":"Kitchen",
     "key":"uiScalePct","value":70,...}
+   {"action":"exit-lockdown","profileId":"Kitchen",...}
+   {"action":"close-app","profileId":"Kitchen",...}
    Device must already run v2.55+ and have the profile claimed. */
 
 /* ---------- remote app update (v2.42) ----------
@@ -1177,6 +1181,38 @@ function sendUpdateCommand(id){
     showMsg("Update command sent. Status shows on the profile; " +
       "Reload to refresh it. Offline devices pick it up within " +
       "24 hours.","ok");
+  }).catch(function(e){
+    showMsg(e.message || String(e),"err");
+  }).then(function(){ busy = false; setBusy(false); });
+}
+
+/* Exit lockdown (v2.67): same homeautomations_command event
+   Muse uses via API. Device must be online (live-only event);
+   turns lockdown+kiosk off on the device and in its profile. */
+function sendExitLockdown(id){
+  if (!connected){ showMsg("Not connected. Press Connect first.","err"); return; }
+  var p = profiles()[id];
+  if (!p || !p.claimedBy){
+    showMsg("Only a claimed profile has a device to unlock.","err");
+    return;
+  }
+  if (!confirm('Exit lockdown on "' + p.name + '" (' +
+      (p.claimedName || "device") + ')?\n\nLockdown and kiosk ' +
+      'turn off and the tablet becomes a normal Android tablet ' +
+      'until Lockdown is turned back on. The device must be ' +
+      'online to receive this.'))
+    return;
+  busy = true; setBusy(true);
+  var now = Date.now();
+  var cmdId = "exit-" + now.toString(36) + "-" +
+    Math.random().toString(36).slice(2, 10);
+  sendCmd("fire_event", {
+    event_type:"homeautomations_command",
+    event_data:{action:"exit-lockdown", profileId:id,
+      commandId:cmdId, issuedAt:now}
+  }).then(function(){
+    showMsg("Exit lockdown sent to " + p.name + ". If it was " +
+      "offline, send again when it is back online.","ok");
   }).catch(function(e){
     showMsg(e.message || String(e),"err");
   }).then(function(){ busy = false; setBusy(false); });

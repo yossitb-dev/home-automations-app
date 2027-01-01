@@ -1,1 +1,1 @@
-{"versionCode": 91, "versionName": "2.80", "apkUrl": "https://github.com/yossitb-dev/home-automations-app/releases/latest/download/HomeAutomations.apk", "notes": "Detail pages redesigned centred column; 70% UI scale applies to detail/dialogs/headers; kiosk screen pinning fixed on non-device-owner Fire tablet"}
+{"versionCode": 92, "versionName": "2.81", "apkUrl": "https://github.com/yossitb-dev/home-automations-app/releases/latest/download/HomeAutomations.apk", "notes": "Detail pages full size again (70% scale dashboard only), smaller fonts, normal-height buttons"}

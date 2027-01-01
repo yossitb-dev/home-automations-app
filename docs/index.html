@@ -488,7 +488,9 @@ var BOOLS = [
   ["keepScreen","Keep screen on","",false,"lockChecks"],
   ["restrictWebTile","Restrict web tile settings","Music/web tile settings need unlocking first.",false,"lockChecks"],
   ["showClock","Show clock","Off hides the clock on the dashboard.",true,"clockChecks"],
-  ["showParsha","Show פרשת השבוע on screensaver","Weekly parsha under the Hebrew date; prominent Friday/Shabbos.",true,"zmanimChecks"]
+  ["showParsha","Show פרשת השבוע on screensaver","Weekly parsha under the Hebrew date; prominent Friday/Shabbos.",true,"zmanimChecks"],
+  ["shabbosModeEnabled","Shabbos / Yom Tov mode","Sunset Friday/Erev Yom Tov until motzei: screensaver forced on with greeting under the date, touch does nothing.",true,"zmanimChecks"],
+  ["shabbosShowPopups","Show doorbell / intercom popups on Shabbos","Off (default): no doorbell popup, no intercom incoming popup/ring/auto-answer during Shabbos/Yom Tov mode.",false,"zmanimChecks"]
 ];
 function defaultSettings(){
   var s = { deviceName:"", intercomRingVolume:80, doorPopupTimeoutSec:60,

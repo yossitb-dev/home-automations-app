@@ -1042,6 +1042,7 @@ function renderList(){
             ? '<button type="button" class="small" data-act="updateApp" disabled title="Already on the latest version">Up to date</button>'
             : '<button type="button" class="small" data-act="updateApp">Update app now</button>') : "") +
         (claimed ? '<button type="button" class="small" data-act="exitLockdown">Exit lockdown</button>' : "") +
+        (claimed ? '<button type="button" class="small" data-act="reboot">Reboot</button>' : "") +
         (claimed ? '<button type="button" class="small" data-act="release">Release claim</button>' : "") +
         '<button type="button" class="small danger" data-act="delete">Delete</button>' +
       '</div></div>';
@@ -1056,6 +1057,7 @@ function renderList(){
       else if (act === "copy") copyProfile(id);
       else if (act === "updateApp") sendUpdateCommand(id);
       else if (act === "exitLockdown") sendExitLockdown(id);
+      else if (act === "reboot") sendReboot(id);
       else if (act === "release") releaseClaim(id);
       else if (act === "delete") deleteProfile(id);
     });
@@ -1071,6 +1073,7 @@ function renderList(){
     "key":"uiScalePct","value":70,...}
    {"action":"exit-lockdown","profileId":"Kitchen",...}
    {"action":"close-app","profileId":"Kitchen",...}
+   {"action":"reboot","profileId":"Kitchen",...} (v2.68)
    Device must already run v2.55+ and have the profile claimed. */
 
 /* ---------- remote app update (v2.42) ----------
@@ -1213,6 +1216,44 @@ function sendExitLockdown(id){
   }).then(function(){
     showMsg("Exit lockdown sent to " + p.name + ". If it was " +
       "offline, send again when it is back online.","ok");
+  }).catch(function(e){
+    showMsg(e.message || String(e),"err");
+  }).then(function(){ busy = false; setBusy(false); });
+}
+
+/* Reboot (v2.68): same homeautomations_command event.
+   Device-owner tablets only; comes back into the app
+   (fully locked when lockdown is on). Live-only event. */
+function sendReboot(id){
+  if (!connected){ showMsg("Not connected. Press Connect first.","err"); return; }
+  var p = profiles()[id];
+  if (!p || !p.claimedBy){
+    showMsg("Only a claimed profile has a device to reboot.","err");
+    return;
+  }
+  if (!confirm('Reboot "' + p.name + '" (' +
+      (p.claimedName || "device") + ')?\n\nThe tablet ' +
+      'restarts and comes straight back into Home ' +
+      'Automations' +
+      ((p.settings && p.settings.lockdownMode)
+        ? ', fully locked' : '') +
+      '. Nobody needs to touch it. The device must be ' +
+      'online to receive this, and it must be provisioned ' +
+      'as device owner (wall tablet).'))
+    return;
+  busy = true; setBusy(true);
+  var now = Date.now();
+  var cmdId = "reboot-" + now.toString(36) + "-" +
+    Math.random().toString(36).slice(2, 10);
+  sendCmd("fire_event", {
+    event_type:"homeautomations_command",
+    event_data:{action:"reboot", profileId:id,
+      commandId:cmdId, issuedAt:now}
+  }).then(function(){
+    showMsg("Reboot sent to " + p.name + ". Give it a " +
+      "minute to restart, then Reload to see it back. " +
+      "If it was offline, send again when it is back " +
+      "online.","ok");
   }).catch(function(e){
     showMsg(e.message || String(e),"err");
   }).then(function(){ busy = false; setBusy(false); });
